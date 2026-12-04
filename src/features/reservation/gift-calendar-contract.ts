@@ -9,5 +9,6 @@ export const giftCalendarInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("available") }).strict(),
   z.object({ ...booking, action: z.literal("confirm") }).strict(),
   z.object({ ...booking, action: z.literal("observe") }).strict(),
+  z.object({ ...booking, action: z.literal("release") }).strict(),
 ]);
 export const giftCalendarPath = "/api/internal/gift-calendar";

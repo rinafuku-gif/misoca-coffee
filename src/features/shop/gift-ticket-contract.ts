@@ -19,7 +19,7 @@ export const giftRequestSchema = z.discriminatedUnion("action", [
 export const giftTicketResponseSchema = z.object({
   code: z.string().regex(/^MC-[A-F0-9]{48}$/),
   expiresOn: giftDateSchema,
-  state: z.enum(["open", "requested", "confirmed", "used", "expired", "held", "void"]),
+  state: z.enum(["open", "requested", "confirmed", "changing", "used", "expired", "held", "void"]),
   message: z.string().max(300).optional(),
   slot: giftSlotSchema.optional(),
   availability: z.enum(["known", "unknown"]),

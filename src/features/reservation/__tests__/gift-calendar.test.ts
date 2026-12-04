@@ -29,7 +29,7 @@ function fixture() {
     if (uncertain) throw Error("LOST_ACK");
   });
   const calendar = createGiftCalendar({ list: async () => structuredClone(events), patch }, () => date);
-  return { calendar, patch, events, loseAck() { uncertain = true; } };
+  return { calendar, patch, events, loseAck() { uncertain = true; }, restoreAck() { uncertain = false; } };
 }
 
 describe("焙煎体験ギフト券のカレンダー", () => {
@@ -68,5 +68,21 @@ describe("焙煎体験ギフト券のカレンダー", () => {
     expect(await calendar.confirm(booking)).toBe("unavailable");
     expect(await calendar.confirm({ ...booking, slot: { day: "2027-03-09", start: "10:00" } })).toBe("unavailable");
     expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("変更先だけ保存されて応答が消えたときは、照合して古い枠だけを解放する", async () => {
+    const { calendar, patch, events, loseAck, restoreAck } = fixture();
+    await calendar.confirm(booking);
+    const change = { ...booking, slot: second, previous: first };
+    loseAck();
+    expect(await calendar.confirm(change)).toBe("unknown");
+    expect(await calendar.observe({ ...change, action: "observe" })).toBe("release_required");
+    expect(patch.mock.calls.map(call => call[0])).toEqual(["first", "second"]);
+    restoreAck();
+    expect(await calendar.release({ ...change, action: "release" })).toBe("confirmed");
+    expect(await calendar.release({ ...change, action: "release" })).toBe("confirmed");
+    expect(patch.mock.calls.map(call => call[0])).toEqual(["first", "second", "first"]);
+    expect(bookingState(events[0]).state).toBe("open");
+    expect(bookingState(events[1]).state).toBe("booked");
   });
 });

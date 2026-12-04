@@ -44,6 +44,7 @@ export async function POST(request: Request) {
       },
     });
     if (command.action === "available") return json({ slots: await port.available() });
+    if (command.action === "release") return json({ state: await port.release(command) });
     return json({ state: command.action === "confirm" ? await port.confirm(command) : await port.observe(command) });
   } catch { return json({ error: "GIFT_CALENDAR_UNAVAILABLE" }, 503); }
 }

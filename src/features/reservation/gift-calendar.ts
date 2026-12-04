@@ -6,7 +6,7 @@ import { giftCalendarInput } from "./gift-calendar-contract";
 
 type Event = calendar_v3.Schema$Event;
 type Slot = z.infer<typeof giftSlotSchema>;
-type Booking = Extract<z.infer<typeof giftCalendarInput>, { action: "confirm" | "observe" }>;
+type Booking = Extract<z.infer<typeof giftCalendarInput>, { action: "confirm" | "observe" | "release" }>;
 export interface GiftCalendarEvents {
   list(from: string, to: string): Promise<Event[]>;
   patch(id: string, etag: string, patch: Event): Promise<void>;
@@ -39,14 +39,34 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now) {
     });
     return found.length === 1 ? found[0] : null;
   }
-  async function observe(input: Booking): Promise<"confirmed" | "unknown"> {
+  async function inspect(input: Booking) {
     const next = await at(input.slot);
-    if (!next || !matches(next, input)) return "unknown";
+    if (!next || !matches(next, input)) return { state: "unknown" } as const;
     if (input.previous && !same(input.previous, input.slot)) {
       const old = await at(input.previous);
-      if (!old || own(old, input.bookingId)) return "unknown";
+      if (!old) return { state: "unknown" } as const;
+      if (own(old, input.bookingId)) {
+        if (!matches(old, input) || !old.id || !old.etag || !old.extendedProperties?.private?.[priorTitle]) return { state: "unknown" } as const;
+        return { state: "release_required", old } as const;
+      }
     }
-    return "confirmed";
+    return { state: "confirmed" } as const;
+  }
+  const observe = async (input: Booking) => (await inspect(input)).state;
+  async function release(input: Booking): Promise<"confirmed" | "release_required" | "unknown"> {
+    const state = await inspect(input);
+    if (state.state !== "release_required") return state.state;
+    const { old } = state;
+    const properties = old.extendedProperties!.private!;
+    const typeKey = Object.keys(slotTypeProperties(type))[0];
+    // Google's PATCH uses literal JSON null to clear a property. Use the old
+    // slot ETag from the same inspection that verified both reservations.
+    const privateUpdate = { [markerKey]: null, [guestKey]: null, [priorTitle]: null, [priorType]: null,
+      [typeKey]: properties[priorType] || null } as unknown as Record<string, string>;
+    try {
+      await events.patch(old.id!, old.etag!, { summary: properties[priorTitle], extendedProperties: { private: privateUpdate } });
+      return await observe(input);
+    } catch { return "unknown"; }
   }
   return {
     async available() {
@@ -62,7 +82,8 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now) {
       return slots.filter(slot => slots.filter(other => same(other, slot)).length === 1).slice(0, 30);
     },
     observe,
-    async confirm(input: Booking): Promise<"confirmed" | "unavailable" | "unknown"> {
+    release,
+    async confirm(input: Booking): Promise<"confirmed" | "unavailable" | "release_required" | "unknown"> {
       if (Date.parse(`${input.slot.day}T${input.slot.start}:00+09:00`) <= now()) return "unavailable";
       try {
         const next = await at(input.slot);
@@ -85,16 +106,7 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now) {
         }
         const verified = await at(input.slot);
         if (!verified || !matches(verified, input) || verified.id !== next.id) return "unknown";
-        if (old) {
-          // ETag from the original occupied slot. A staff edit during the move
-          // leaves a pair to reconcile; do not reopen an edited, unrelated slot.
-          const properties = old.extendedProperties!.private!;
-          // Google Calendar PATCH uses literal JSON null to clear a property.
-          const privateUpdate = { [markerKey]: null, [guestKey]: null, [priorTitle]: null, [priorType]: null,
-            [typeKey]: properties[priorType] || null } as unknown as Record<string, string>;
-          await events.patch(old.id!, old.etag!, { summary: properties[priorTitle], extendedProperties: { private: privateUpdate } });
-        }
-        return await observe(input);
+        return old ? await release(input) : await observe(input);
       } catch {
         // A concurrent or ambiguous Calendar write can't be treated as a
         // successful reservation. Give staff a read-only reconciliation path.

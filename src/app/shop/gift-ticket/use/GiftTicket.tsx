@@ -8,7 +8,7 @@ import { purchaseUi } from "@/features/shop/components/purchase-ui";
 
 const statusText = {
   open: "予約受付中", requested: "日程を受付済み。お店からの確定案内をお待ちください。",
-  confirmed: "予約確定", used: "使用済み", expired: "有効期限切れ",
+  confirmed: "予約確定", changing: "日程変更を確認中です。お店からの確定案内をお待ちください。", used: "使用済み", expired: "有効期限切れ",
   held: "確認中です。お店にお問い合わせください。", void: "この券はご利用いただけません。",
 };
 type Ticket = z.infer<typeof giftTicketResponseSchema>;
@@ -88,7 +88,7 @@ export function GiftTicket() {
         <div><dt>券番号</dt><dd className="break-all font-mono text-sm">{ticket.code}</dd></div>
         <div><dt>予約申込の期限</dt><dd>{ticket.expiresOn}の終わりまで（日本時間）</dd></div>
         <div><dt>状態</dt><dd>{statusText[ticket.state]}</dd></div>
-        {ticket.slot && <div><dt>確定した日時</dt><dd>{ticket.slot.day} {ticket.slot.start}（日本時間）</dd></div>}
+        {ticket.slot && <div><dt>{ticket.state === "changing" ? "変更前の日時" : "確定した日時"}</dt><dd>{ticket.slot.day} {ticket.slot.start}（日本時間）</dd></div>}
       </dl>
       {ticket.message && <p className="mb-4 whitespace-pre-wrap break-words">{ticket.message}</p>}
       <button type="button" className={`${purchaseUi.secondary} mb-6 print:hidden`} onClick={() => window.print()}>チケットを印刷する</button>
