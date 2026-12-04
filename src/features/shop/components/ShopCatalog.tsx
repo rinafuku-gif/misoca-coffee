@@ -471,7 +471,7 @@ export default function ShopCatalog() {
                   </li>
                   <li className="flex items-center gap-3">
                     <span className="w-4 h-px bg-gold/50 flex-shrink-0" />
-                    有効期限：発行から6ヶ月
+                    有効期限：購入から6か月
                   </li>
                 </ul>
                 <div className="flex items-end justify-between">

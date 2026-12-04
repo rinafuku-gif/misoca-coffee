@@ -46,8 +46,8 @@ const described = (field: FormField, error?: string, hint?: string) =>
   ({ "aria-invalid": error ? true : undefined, "aria-describedby": error ? `${fieldId(field)}-error` : hint ? `${fieldId(field)}-hint` : undefined });
 
 /** 購入者・お届け先・送り主の表示・備考・メルマガ (in the checkout section). */
-export function CheckoutFormFields({ form, method, errors, disabled, onChange, onBlur }: {
-  form: CheckoutFormDraft; method: DeliveryMethod; errors: FormErrors; disabled: boolean;
+export function CheckoutFormFields({ form, method, errors, disabled, onChange, onBlur, giftOnly = false }: {
+  form: CheckoutFormDraft; method: DeliveryMethod; errors: FormErrors; disabled: boolean; giftOnly?: boolean;
   onChange(update: (current: CheckoutFormDraft) => CheckoutFormDraft): void; onBlur(field: FormField): void;
 }) {
   const [postalHint, setPostalHint] = useState<"" | "filled" | "notFound">("");
@@ -82,7 +82,7 @@ export function CheckoutFormFields({ form, method, errors, disabled, onChange, o
       {text("buyerEmail", formCopy.email, { type: "email", autoComplete: "email", max: LIMITS.email, inputMode: "email" })}
       {text("buyerPhone", formCopy.phone, { type: "tel", autoComplete: "tel", max: LIMITS.phone, inputMode: "tel" })}
     </fieldset>
-    {needsAddress(method) ? <fieldset disabled={disabled} className="min-w-0 space-y-4">
+    {needsAddress(method, giftOnly) ? <fieldset disabled={disabled} className="min-w-0 space-y-4">
       <legend className="mb-1 text-sm font-medium tracking-wide text-konsumi">{formCopy.recipient}</legend>
       <label className="flex min-h-12 cursor-pointer items-center gap-3 text-sm">
         <input type="checkbox" checked={form.sameAsBuyer} onChange={event => set("sameAsBuyer")(event.target.checked)} className={purchaseUi.checkbox} />{formCopy.same}

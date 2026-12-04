@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DeliveryMethod } from "./receiving-method";
+import { giftDeliverySchema, type GiftDelivery } from "./gift-delivery";
 
 /** The purchase form (購入者・お届け先・送り主の表示・備考・メルマガ) and the ONE
  * mapping to the `form` part of the checkout request. Shape and rules follow
@@ -50,7 +51,7 @@ export const normalizeEmail = (value: string) => value.normalize("NFKC").replace
 const emailShape = z.email();
 const validEmail = (value: string) => value.length <= LIMITS.email && /^[\x21-\x7e]+$/.test(value) && !/[<>(),;:[\]"\\]/.test(value) && emailShape.safeParse(value).success;
 
-export const needsAddress = (method: DeliveryMethod) => method !== "store_pickup";
+export const needsAddress = (method: DeliveryMethod, giftOnly = false) => !giftOnly && method !== "store_pickup";
 /** Local delivery is possible only for a complete Uenohara postcode. An
  * incomplete code is not judged yet (no message while typing). */
 export function localDeliveryAllowed(postalCode: string): boolean | null {
@@ -70,7 +71,7 @@ const message = {
 export const formMessages = message;
 
 /** Client-side check with the wire rules (the server checks again). One message per field. */
-export function validateCheckoutForm(form: CheckoutFormDraft, method: DeliveryMethod): FormErrors {
+export function validateCheckoutForm(form: CheckoutFormDraft, method: DeliveryMethod, giftOnly = false): FormErrors {
   const errors: FormErrors = {};
   const text = (field: FormField, max: number, required = true) => {
     const value = field === "remarks" ? cleanRemarks(form[field]) : cleanLine(form[field]);
@@ -87,7 +88,7 @@ export function validateCheckoutForm(form: CheckoutFormDraft, method: DeliveryMe
   if (!email) errors.buyerEmail = message.required;
   else if (!validEmail(email)) errors.buyerEmail = message.email;
   phone("buyerPhone");
-  if (needsAddress(method)) {
+  if (needsAddress(method, giftOnly)) {
     if (!form.sameAsBuyer) { text("recipientName", LIMITS.name); phone("recipientPhone"); }
     const code = normalizePostalCode(form.postalCode);
     if (!code) errors.postalCode = message.required;
@@ -114,12 +115,13 @@ export const checkoutFormWireSchema = z.object({
   sender: z.enum(["buyer", "shop"]).optional(),
   remarks: z.string().max(LIMITS.remarks).refine(value => value === cleanRemarks(value)),
   newsletter: z.boolean(),
+  gift: giftDeliverySchema.optional(),
 }).strict().refine(form => (form.delivery !== null && !form.delivery.sameAsBuyer) === (form.sender !== undefined));
 export type CheckoutFormWire = z.infer<typeof checkoutFormWireSchema>;
 /** Draft → wire. Throws if the draft does not pass the rules (call validateCheckoutForm first). */
-export function checkoutFormWire(form: CheckoutFormDraft, method: DeliveryMethod): CheckoutFormWire {
+export function checkoutFormWire(form: CheckoutFormDraft, method: DeliveryMethod, gift?: GiftDelivery, giftOnly = false): CheckoutFormWire {
   const address = { postalCode: normalizePostalCode(form.postalCode), prefecture: form.prefecture, city: cleanLine(form.city), line1: cleanLine(form.line1), line2: cleanLine(form.line2) };
-  const delivery = !needsAddress(method) ? null
+  const delivery = !needsAddress(method, giftOnly) ? null
     : form.sameAsBuyer ? { sameAsBuyer: true as const, ...address }
       : { sameAsBuyer: false as const, name: cleanLine(form.recipientName), phone: normalizePhone(form.recipientPhone), ...address };
   return checkoutFormWireSchema.parse({
@@ -128,6 +130,7 @@ export function checkoutFormWire(form: CheckoutFormDraft, method: DeliveryMethod
     ...(delivery && !delivery.sameAsBuyer ? { sender: form.sender } : {}),
     remarks: cleanRemarks(form.remarks),
     newsletter: form.newsletter,
+    ...(gift ? { gift } : {}),
   });
 }
 

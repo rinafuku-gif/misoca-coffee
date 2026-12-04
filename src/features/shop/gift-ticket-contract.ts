@@ -1,0 +1,27 @@
+import { z } from "zod";
+
+export const giftLinkPath = "/shop/gift-ticket/use";
+export const giftTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
+export const giftDateSchema = z.string().regex(/^20\d{2}-\d{2}-\d{2}$/).refine(value => {
+  const at = Date.parse(value);
+  return Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === value;
+});
+const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+export const giftSlotSchema = z.object({ day: giftDateSchema, start: time }).strict();
+export const giftPreferenceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("slot"), slot: giftSlotSchema }).strict(),
+  z.object({ kind: z.literal("preferred"), days: z.array(giftDateSchema).min(1).max(3).refine(days => new Set(days).size === days.length) }).strict(),
+]);
+export const giftRequestSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("read"), token: giftTokenSchema }).strict(),
+  z.object({ action: z.literal("request"), token: giftTokenSchema, requestId: z.uuid(), guests: z.number().int().min(1).max(4), preference: giftPreferenceSchema }).strict(),
+]);
+export const giftTicketResponseSchema = z.object({
+  code: z.string().regex(/^MC-[A-F0-9]{48}$/),
+  expiresOn: giftDateSchema,
+  state: z.enum(["open", "requested", "confirmed", "used", "expired", "held", "void"]),
+  message: z.string().max(300).optional(),
+  slot: giftSlotSchema.optional(),
+  availability: z.enum(["known", "unknown"]),
+  slots: z.array(giftSlotSchema).max(30),
+}).strict();

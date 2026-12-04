@@ -17,7 +17,7 @@ export const shopItemLinks = {
 export type ShopItemKey = keyof typeof shopItemLinks;
 /** A catalog SKU id, as the purchase catalog names a product. */
 export type ShopItemSku = `bn_${string}_300` | `gd_${string}_1`;
-export type ShopItemRef = ShopItemKey | ShopItemSku;
+export type ShopItemRef = ShopItemKey | ShopItemSku | "roasting-gift";
 
 const SKU_ID = /^(?:bn_[a-f0-9]{32}_300|gd_[a-f0-9]{32}_1)$/;
 export const isShopItemSku = (value: string): value is ShopItemSku => SKU_ID.test(value);
@@ -43,6 +43,8 @@ export function shopItemAddHref(ref: ShopItemRef): string {
   return `${shopItemHref(ref)}&${SHOP_ADD_PARAM}=1`;
 }
 
+export const roastingGiftCartHref = "/shop/order?item=roasting-gift&add=1";
+
 export function readShopItemAdd(search: string): boolean {
   return new URLSearchParams(search).get(SHOP_ADD_PARAM) === "1";
 }
@@ -58,6 +60,7 @@ export function withoutShopItemAdd(href: string): string {
 export function readShopItemKey(search: string): ShopItemRef | null {
   const value = new URLSearchParams(search).get(SHOP_ITEM_PARAM);
   if (value === null) return null;
+  if (value === "roasting-gift") return value;
   if (Object.hasOwn(shopItemLinks, value)) return value as ShopItemKey;
   return isShopItemSku(value) ? value : null;
 }
@@ -76,6 +79,7 @@ export function findShopItem<T extends { skuId: string; name: string }>(ref: Sho
  * (a bean SKU → コーヒー豆). null = stay at the top. */
 export function shopItemTarget(ref: ShopItemRef | null, items: readonly { skuId: string; name: string }[]): { sku: string } | { group: string } | null {
   if (ref === null) return null;
+  if (ref === "roasting-gift") return null;
   const item = findShopItem(ref, items);
   if (item) return { sku: item.skuId };
   if (Object.hasOwn(shopItemLinks, ref)) return { group: shopItemLinks[ref as ShopItemKey].group };

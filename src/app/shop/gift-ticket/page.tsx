@@ -4,6 +4,7 @@ import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 
 import { lineAccount } from "@/shared/ui/social-accounts";
 import { shareMetadata } from "@/shared/seo/share-metadata";
+import { GiftPurchase } from "./GiftPurchase";
 
 export const metadata = shareMetadata({
   title: "焙煎体験ギフトチケット",
@@ -66,21 +67,7 @@ export default function GiftTicketPage() {
                 お祝いごとなどに日頃の感謝の気持ちを込めて贈っていただけると嬉しいです。
               </p>
 
-              <p id="gift-purchase" className="scroll-mt-28 mb-4 text-sm text-haicha">ご購入方法はLINEまたはメールでお問い合わせください。</p>
-              <a
-                href={lineAccount.href}
-                className="mb-4 flex min-h-11 w-full items-center justify-center bg-gold px-5 py-3 text-sm text-sumi hover:bg-gold-dark"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                LINEでギフト券の購入を相談する
-              </a>
-              <a
-                href="mailto:misocacoffee@gmail.com"
-                className="mb-4 flex min-h-11 items-center justify-center text-sm text-karekusa underline underline-offset-4"
-              >
-                メールでギフト券の購入を相談する
-              </a>
+              <GiftPurchase />
 
               <Link
                 href="/shop"
@@ -121,7 +108,7 @@ export default function GiftTicketPage() {
                     1
                   </span>
                   <p className="text-sm text-haicha leading-[2] tracking-wide pt-0.5">
-                    購入完了後、確認メールが届きます
+                    オンラインで購入できるときは、券を自分で受け取るか、相手のメールに直接届けるかを選べます。
                   </p>
                 </li>
                 <li className="flex gap-4">
@@ -129,7 +116,7 @@ export default function GiftTicketPage() {
                     2
                   </span>
                   <p className="text-sm text-haicha leading-[2] tracking-wide pt-0.5">
-                    メールに記載のチケット情報を、LINEやメールで贈る方にお送りください
+                    ご自身で受け取った場合は、チケットの案内を贈る相手にお渡しください。
                   </p>
                 </li>
                 <li className="flex gap-4">
@@ -142,7 +129,7 @@ export default function GiftTicketPage() {
                 </li>
               </ol>
               <p className="text-xs text-haicha mt-6">
-                ※ 有効期限：ご購入日から6ヶ月後まで
+                予約は、ご購入日の6か月後の同じ日の終わりまで（日本時間）にお申し込みください。同じ日がない月は月末までです。体験日は期限後でも選べます。
               </p>
             </div>
           </ScrollReveal>
@@ -154,7 +141,8 @@ export default function GiftTicketPage() {
                 贈られた方へ
               </h3>
               <p className="text-sm text-haicha leading-[2] tracking-wide mb-6">
-                ギフト券をお持ちの方は、LINE公式アカウントまたはInstagramのDMで、チケット情報とご希望の日時をお知らせください。
+                チケットに予約リンクがある場合は、リンクから日程をお申し込みください。LINE公式アカウント、メール、InstagramのDMでもご相談いただけます。
+                使用前はお店に日程変更をご相談いただけます。
               </p>
               <div className="flex flex-wrap gap-3">
                 <a
@@ -324,7 +312,7 @@ export default function GiftTicketPage() {
               大切な方に、焙煎体験を贈る
             </h2>
             <p className="text-white/60 text-sm leading-[2] tracking-wide mb-10">
-              電子チケットを受け取った方は、LINEまたはInstagramのDMから体験をご予約いただけます。
+              電子チケットを受け取った方は、券のご案内から焙煎体験の日程をお申し込みいただけます。
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <a href="#gift-purchase" className="inline-flex min-h-11 items-center justify-center bg-gold px-8 py-4 text-xs tracking-[0.2em] text-sumi hover:bg-gold-dark">

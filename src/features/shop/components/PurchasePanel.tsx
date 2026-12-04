@@ -14,7 +14,7 @@ import { readRoastAttempt, readRoastDraft, saveRoastAttempt, saveRoastDraft } fr
 import { RoastPreferenceFields } from "./RoastPreferenceFields";
 import { roastChoice, roastChoices, type RoastChoice } from "../product-merchandising";
 import { beanPageId, groupCatalogItems, joinCatalogWithDisplay, readBeanDisplays, type BeanDisplay } from "../bean-display";
-import { catalogProductSchema, catalogSchema, postPurchase as post, type Catalog } from "../purchase-catalog";
+import { catalogProductSchema, catalogSchema, postPurchase as post, roastingGiftProduct, type Catalog } from "../purchase-catalog";
 import { lineShopSource } from "../line-shop-source";
 import { readMoreCatalogPages } from "../purchase-catalog";
 import { cartSubtotal, drawerLines, quantityAfterAdd } from "../bean-cart";
@@ -36,6 +36,8 @@ import { receptionPauseNotice } from "../reception-notice";
 import { checkoutCopy } from "../checkout-copy";
 import { checkoutFormWire, emptyCheckoutForm, localDeliveryAllowed, readCheckoutFormDraft, validateCheckoutForm, writeCheckoutFormDraft, type CheckoutFormDraft, type FormField } from "../checkout-form";
 import { CheckoutFormFields, fieldId } from "./CheckoutForm";
+import { emptyGiftDelivery, giftDeliveryWire } from "../gift-delivery";
+import { GiftDeliveryFields } from "./GiftDeliveryFields";
 import { isAttemptConflict, isCheckoutRefused, isFormRefused, readRestartOutcome } from "../checkout-outcome";
 import { usePageStartsAtTop } from "./use-page-top";
 import { readShopItemAdd, readShopItemKey, readShopShirtCode, shopItemTarget, withoutShopItemAdd } from "../shop-item-link";
@@ -86,6 +88,7 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   // field after 「お支払いへ進む」 was pressed with something missing.
   const [roastDraft, setRoastDraft] = useState<RoastPreferences>([]);
   const [form, setForm] = useState<CheckoutFormDraft>(emptyCheckoutForm);
+  const [giftDraft, setGiftDraft] = useState(emptyGiftDelivery);
   const [touched, setTouched] = useState(new Set<FormField>()); const [submitted, setSubmitted] = useState(false);
   // The server refused the form (400): one short line next to the pay button.
   const [formRefused, setFormRefused] = useState(false);
@@ -129,7 +132,9 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
         let loaded = catalogSchema.parse(result.body);
         const search = window.location.search;
         const linked = shopRoot && !saved.attempt && !readShopItemAdd(search) ? readShopItemKey(search) : null;
-        if (linked && beanPageId(linked) && loaded.nextOffset !== null && !loaded.items.some(item => item.skuId === linked)) {
+        if (readShopItemKey(search) === "roasting-gift" && loaded.roastingGiftSku && !saved.attempt) {
+          loaded = await readMoreCatalogPages(loaded, loaded.roastingGiftSku).catch(() => loaded);
+        } else if (linked && beanPageId(linked) && loaded.nextOffset !== null && !loaded.items.some(item => item.skuId === linked)) {
           loaded = await readMoreCatalogPages(loaded, linked).catch(() => loaded);
         }
         if (live) { rememberCatalog(loaded); setSession(saved); setCatalog(loaded); setForm(readCheckoutFormDraft(sessionStorage)); setRoastDraft(preferencesForCart(readRoastDraft(sessionStorage), saved.cart)); }
@@ -150,6 +155,11 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   const methodChoices = session && catalog ? selectableMethods(catalog.deliveryMethods, session.cart.some(line => physicalSkus.has(line.skuId))) : [];
   const method = requestedMethod(session?.deliveryMethod, methodChoices);
   const currentQuotation = quotation && quotedMethod === method ? quotation : null;
+  const giftInCart = currentQuotation?.items.some(item => item.kind === "gift") ?? false;
+  const needsGiftCheckout = shopRoot && giftInCart;
+  const giftOnly = giftInCart && currentQuotation?.items.every(item => item.kind === "gift") === true;
+  const giftAvailable = !giftInCart || currentQuotation?.items.every(item => item.kind !== "gift" || item.skuId === catalog?.roastingGiftSku && item.unitPrice === 8800);
+  const gift = giftInCart ? giftDeliveryWire(giftDraft) : undefined;
   async function send(action: string, body: unknown, campaign?: string) {
     const result = campaign ? await post(action, body, campaign) : await post(action, body);
     if (!alive.current) throw new Error("PAGE_LEFT");
@@ -265,17 +275,18 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   }
   /** Shows the form's problems (all fields) and moves to the first one. */
   function formProblems(target: DeliveryMethod) {
-    const invalid = Object.keys(validateCheckoutForm(form, target)) as FormField[];
+    const invalid = Object.keys(validateCheckoutForm(form, target, giftOnly)) as FormField[];
     if (invalid.length) { setSubmitted(true); requestAnimationFrame(() => document.getElementById(fieldId(invalid[0]))?.focus()); }
-    return invalid.length > 0;
+    else if (gift === null) { setSubmitted(true); requestAnimationFrame(() => document.getElementById("gift-delivery")?.focus()); }
+    return invalid.length > 0 || gift === null;
   }
   async function begin() {
     if (!session || session.attempt || !currentQuotation || catalogStale || !catalog?.acceptingOrders) return;
-    if (batchClosed && cartHasBean) return;
+    if ((batchClosed && cartHasBean) || !giftAvailable || needsGiftCheckout) return;
     setRefused(false); setFormRefused(false); conflictHandled.current = false;
-    if (formProblems(method)) return;
+    if (formProblems(method) || gift === null) return;
     const purchaseKey = newPurchaseKey();
-    const attempt: PurchaseAttempt = { purchaseKey, lines: session.cart, acceptedQuote: currentQuotation.acceptedQuote, ...(method === "shipping" ? {} : { deliveryMethod: method }), form: checkoutFormWire(form, method) };
+    const attempt: PurchaseAttempt = { purchaseKey, lines: session.cart, acceptedQuote: currentQuotation.acceptedQuote, ...(method === "shipping" ? {} : { deliveryMethod: method }), form: checkoutFormWire(form, method, gift, giftOnly) };
     saveRoastAttempt(sessionStorage, purchaseKey, preferencesForCart(roastDraft, session.cart));
     // Save the exact attempt atomically BEFORE an external outcome can become unknown.
     save({ ...session, attempt, viewKey: purchaseKey }); await checkout(attempt, true);
@@ -287,6 +298,7 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
     conflictHandled.current = true;
     const outcome = await endAttempt(previous.purchaseKey);
     if (outcome !== "ended") return;
+    if (previous.form?.gift) { openCheckout(); return; }
     const target = previous.deliveryMethod ?? "shipping";
     if (formProblems(target)) { openCheckout(); return; }
     const purchaseKey = newPurchaseKey(), current = readPurchaseSession(sessionStorage);
@@ -351,7 +363,7 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   }, [cartOpen, drawerStep, quoteKey, busy, catalogStale, currentQuotation]);
   // Presentation of the selection. Every catalog item is shown (with or without
   // display data); adding goes through quantity(), the same path as before.
-  const beans: BeanItem[] = catalog ? joinCatalogWithDisplay(catalog.items, displays) : [];
+  const beans: BeanItem[] = catalog ? joinCatalogWithDisplay(catalog.items.filter(item => item.kind === "physical" || !shopRoot && item.skuId === catalog.roastingGiftSku), displays) : [];
   const coffeeRoasts = new Set(beans.filter(item => item.skuId.startsWith("bn_")).map(item => roastChoice(item.display?.roast)));
   const availableRoasts = roastChoices.filter(choice => coffeeRoasts.has(choice.key) || roastFilter === choice.key);
   const detail = beans.find(item => item.skuId === detailSku) ?? null;
@@ -362,7 +374,7 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   const failImage = (skuId: string) => setFailedImages(previous => new Set(previous).add(skuId));
   /** 「カートに入れる」: true when one more was saved. */
   function addOne(item: BeanItem): boolean {
-    if (batchClosed && isBatchedBean(item.skuId)) return false;
+    if ((batchClosed && isBatchedBean(item.skuId)) || (item.kind === "gift" && (!catalog || catalogStale || !roastingGiftProduct(catalog)))) return false;
     const weight = session?.cart.find(line => line.skuId === item.skuId)?.grams;
     const next = quantityAfterAdd(item, qtyOf(item.skuId));
     if (next === null || !(weight === undefined ? quantity(item.skuId, next) : quantity(item.skuId, 1, weight + 300))) return false;
@@ -377,15 +389,19 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   const [linkedSku, setLinkedSku] = useState<string | null>(null);
   const itemLinkHandled = useRef(false);
   const goToLinkedItem = useEffectEvent(() => {
-    const wantsAdd = shopRoot && readShopItemAdd(window.location.search);
+    const key = readShopItemKey(window.location.search);
+    const onGiftOrder = !shopRoot && key === "roasting-gift";
+    const wantsAdd = (shopRoot && key !== "roasting-gift" || onGiftOrder) && readShopItemAdd(window.location.search);
     if (wantsAdd) window.history.replaceState(window.history.state, "", withoutShopItemAdd(window.location.href));
-    if (!shopRoot || session?.attempt || cartOpen) return;
-    const target = shopItemTarget(readShopItemKey(window.location.search), beans);
+    if ((!shopRoot && !onGiftOrder) || session?.attempt || cartOpen) return;
+    const linkedGift = onGiftOrder && catalog ? roastingGiftProduct(catalog) : undefined;
+    if (key === "roasting-gift" && !linkedGift) setNotice("焙煎体験ギフトチケットは現在オンラインで購入できません。");
+    const target = key === "roasting-gift" ? linkedGift && { sku: linkedGift.skuId } : shopItemTarget(key, beans);
     if (!target) return;
-    if (wantsAdd && "sku" in target) {
+    if ((wantsAdd || onGiftOrder) && "sku" in target) {
       const item = beans.find(candidate => candidate.skuId === target.sku);
       // Added, or already in the cart (e.g. at its limit): show the cart. Otherwise (在庫なし) show the product.
-      if (item && (addOne(item) || qtyOf(item.skuId) > 0)) { setDrawerStep("cart"); setCartOpen(true); return; }
+      if (item && ((wantsAdd && addOne(item)) || qtyOf(item.skuId) > 0)) { setDrawerStep("cart"); setCartOpen(true); return; }
     }
     requestAnimationFrame(() => {
       const element = "sku" in target ? document.querySelector(`[data-sku="${CSS.escape(target.sku)}"]`) : document.getElementById(`product-group-${target.group}`);
@@ -419,7 +435,7 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
     setFormRefused(false);
     setForm(previous => { const next = update(previous); writeCheckoutFormDraft(sessionStorage, next); return next; });
   }
-  const allErrors = validateCheckoutForm(form, method);
+  const allErrors = validateCheckoutForm(form, method, giftOnly);
   const shownErrors = Object.fromEntries(Object.entries(allErrors).filter(([field]) => submitted || touched.has(field as FormField)));
   // 上野原市内お届け needs a complete Uenohara postcode; told at once while typing.
   const unavailableMethods = localDeliveryAllowed(form.postalCode) === false ? ["local_delivery" as const] : [];
@@ -427,8 +443,9 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   const shell = "mx-auto max-w-3xl px-6 md:px-8";
   const noticeBlock = notice ? <div role="alert" className={`${purchaseUi.notice} mb-6`}><p>{notice}</p>{notice.includes("配送条件") || notice.includes("発送できる数量") ? <a href="/contact" className={`mt-2 ${purchaseUi.link}`}>配送について相談する</a> : null}</div> : null;
   const banner = pending && session?.attempt ? <div className={`${shell} ${shopRoot ? "pt-12" : "pt-2"} pb-2`}>
-    <PaymentPendingBanner canResume={!session.attempt.cancelRequested} resumeDisabled={!catalog?.acceptingOrders} busy={busy} line={notice}
-      onResume={() => { void run(() => checkout(session.attempt!)); }} onRestart={() => { void run(restart); }} />
+    {shopRoot && session.attempt.form?.gift ? <a href="/shop/order" className={button}>ギフト券のお支払い状況を確認する</a>
+      : <PaymentPendingBanner canResume={!session.attempt.cancelRequested} resumeDisabled={!catalog?.acceptingOrders} busy={busy} line={notice}
+        onResume={() => { void run(() => checkout(session.attempt!)); }} onRestart={() => { void run(restart); }} />}
   </div> : null;
   const checkoutBody = currentQuotation ? currentQuotation.items : null;
   return <main className="min-h-screen bg-kominka-white pb-28 text-sumi">
@@ -580,17 +597,21 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
               コーヒーとTシャツは別々にお届けします。
             </p>}
           </div> : busy ? <p role="status" className="text-sm text-haicha">確認しています…</p> : <button type="button" className={purchaseUi.link} disabled={busy || catalogStale} onClick={() => { void run(preview); }}>{checkoutCopy.quoteRetry}</button>}
-          <CheckoutFormFields form={form} method={method} errors={shownErrors} disabled={busy} onChange={changeForm} onBlur={field => setTouched(previous => new Set(previous).add(field))} />
+          <CheckoutFormFields form={form} method={method} giftOnly={giftOnly} errors={shownErrors} disabled={busy} onChange={changeForm} onBlur={field => setTouched(previous => new Set(previous).add(field))} />
+          {giftInCart && giftAvailable && !needsGiftCheckout && <GiftDeliveryFields draft={giftDraft} invalid={submitted && gift === null} disabled={busy} change={setGiftDraft} />}
           {currentQuotation?.roastBatch && <p className="bg-tsuchikabe p-3 text-sm">
             焙煎日 {batchDateText(currentQuotation.roastBatch.roastDate)} ／ {quotedMethod === "shipping" ? "発送予定日" : "受取準備予定日"} {batchDateText(currentQuotation.roastBatch.shipDate)}
           </p>}
-          <CheckoutTerms method={currentQuotation ? quotedMethod : method} scheduled={Boolean(currentQuotation?.roastBatch)} hasRoastedBeans={cartHasBean} />
+          {giftOnly ? <p className="text-sm text-haicha">電子チケットをメールでお届けします。ご購入日の6か月後の同じ日の終わりまで（日本時間）に予約をお申し込みください。同じ日がない月は月末までです。体験日は期限後でも選べます。</p>
+            : <CheckoutTerms method={currentQuotation ? quotedMethod : method} scheduled={Boolean(currentQuotation?.roastBatch)} hasRoastedBeans={cartHasBean} />}
         </div>}
         checkoutFooter={<>
           {!catalog.acceptingOrders ? <p className="text-sm text-sumi">{receptionPauseNotice(catalog.reception) ?? "現在は注文を受け付けていません。"}</p> : null}
           {formRefused ? <p role="alert" className="text-sm text-sumi">{checkoutCopy.formRefused}</p> : null}
           {currentQuotation ? <p className="flex items-baseline justify-between gap-4 text-sm"><span className="text-haicha">合計</span><span className="font-serif text-xl text-konsumi">{money(currentQuotation.total)}</span></p> : null}
-          <button className={`${button} w-full`} disabled={busy || catalogStale || !currentQuotation || !catalog.acceptingOrders || Boolean(session.attempt) || (batchClosed && cartHasBean)} onClick={() => { void run(begin); }}>{checkoutCopy.pay}</button>
+          {!giftAvailable && <p role="alert" className="text-sm text-sumi">現在購入できない電子チケットがカートに入っています。カートに戻ってご確認ください。</p>}
+          {needsGiftCheckout ? <a href="/shop/order?item=roasting-gift" className={button}>ギフトチケットの購入手続きへ</a>
+            : <button className={`${button} w-full`} disabled={busy || catalogStale || !currentQuotation || !catalog.acceptingOrders || Boolean(session.attempt) || (batchClosed && cartHasBean) || !giftAvailable} onClick={() => { void run(begin); }}>{checkoutCopy.pay}</button>}
         </>} />
     </> : null}
 

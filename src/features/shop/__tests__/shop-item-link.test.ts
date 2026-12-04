@@ -38,8 +38,9 @@ describe("ショップを指定の商品の欄で開くリンク（/shop?item=�
     expect(panel).toContain("usePageStartsAtTop();");
     expect(panel).toContain("if (!catalog || !session || itemLinkHandled.current) return;");
     expect(panel).toContain("itemLinkHandled.current = true; goToLinkedItem();");
-    // 支払いの途中（バナーを出す所）やカートを開いている間は動かない。ショップのトップだけ
-    expect(panel).toContain("if (!shopRoot || session?.attempt || cartOpen) return;");
+    // 支払い途中やカートの表示中は動かない。贈り先を扱う画面は専用の購入入口に限る。
+    expect(panel).toContain("const onGiftOrder = !shopRoot && key === \"roasting-gift\";");
+    expect(panel).toContain("if ((!shopRoot && !onGiftOrder) || session?.attempt || cartOpen) return;");
   });
 
   it("購入画面：送る処理は、保存・購入手続き・通信に直接触れない（カートに入れるのは画面自身の「カートに入れる」= addOne だけ）", () => {
@@ -50,8 +51,8 @@ describe("ショップを指定の商品の欄で開くリンク（/shop?item=�
     // &add=1：アドレスから先に外す（読み直しで二重に入らない）→ 支払いの途中なら何もしない → addOne → カートを開く
     const drop = block.indexOf('window.history.replaceState(window.history.state, "", withoutShopItemAdd(window.location.href));');
     expect(drop).toBeGreaterThan(0);
-    expect(drop).toBeLessThan(block.indexOf("if (!shopRoot || session?.attempt || cartOpen) return;"));
-    expect(block).toContain("if (item && (addOne(item) || qtyOf(item.skuId) > 0)) { setDrawerStep(\"cart\"); setCartOpen(true); return; }");
+    expect(drop).toBeLessThan(block.indexOf("if ((!shopRoot && !onGiftOrder) || session?.attempt || cartOpen) return;"));
+    expect(block).toContain("if (item && ((wantsAdd && addOne(item)) || qtyOf(item.skuId) > 0)) { setDrawerStep(\"cart\"); setCartOpen(true); return; }");
     expect(block.match(/setCartOpen\(/g)).toHaveLength(1);
     // 画面の「カートに入れる」も同じ addOne（入ったかどうかだけ返すようにした）
     expect(panel).toContain("function addOne(item: BeanItem): boolean {");

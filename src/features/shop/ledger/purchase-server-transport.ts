@@ -5,10 +5,11 @@ import { maxBeanGrams, roastBatchHeader, roastBatchSchema } from "../roast-batch
 import { tshirtShippingBreakdownSchema } from "../tshirt";
 import { purchaserStatusSchema, purchaseCancellationResultSchema, RECEIVING_METHODS, DELIVERY_METHODS_HEADER, RECEPTION_HEADER } from "../purchaser-status";
 import { buyerProductPublicationSchema } from "../product-publication-view";
+import { giftTicketResponseSchema } from "../gift-ticket-contract";
 
 import { PRODUCT_CARD_HEADER, productCardSettingsSchema } from "../product-card-settings";
 
-const paths = new Set(["catalog", "quote", "checkout", "status", "cancel", "cancel-request"].map(action => `/api/ec/purchase/${action}`));
+const paths = new Set(["catalog", "quote", "checkout", "status", "cancel", "cancel-request", "gift-ticket"].map(action => `/api/ec/purchase/${action}`));
 export const PURCHASE_WEBHOOK_PATH = "/api/ec/webhook";
 const privateHeaders = { "cache-control": "no-store, private", "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" };
@@ -58,7 +59,8 @@ const item = z.object({ skuId: z.string().min(1).max(128), name: z.string(), uni
 const reception = z.object({ state: z.literal("open") }).strict().or(
   z.object({ state: z.literal("paused"), reopensAt: z.number().int().nonnegative().nullable(), message: z.string().max(80) }).strict());
 const catalog = z.object({ items: z.array(item).max(50), nextOffset: z.number().int().nonnegative().nullable(), acceptingOrders: z.boolean(),
-  deliveryMethods: z.array(z.enum(["shipping", ...RECEIVING_METHODS])).min(1).max(3).optional(), reception: reception.optional(), roastBatch: roastBatchSchema.nullable().optional() }).strict();
+  deliveryMethods: z.array(z.enum(["shipping", ...RECEIVING_METHODS])).min(1).max(3).optional(), reception: reception.optional(), roastBatch: roastBatchSchema.nullable().optional(),
+  roastingGiftSku: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional() }).strict();
 const quotation = z.object({ items: z.array(z.object({ skuId: z.string(), name: z.string(), unit: z.string(), quantity: z.number().int().positive(),
   unitPrice: z.number().int().nonnegative(), kind: z.enum(["physical", "gift"]), publication: buyerProductPublicationSchema.optional() }).strict()).max(20),
   shipping: z.number().int().nonnegative(), roastBatch: roastBatchSchema.optional(), shippingBreakdown: tshirtShippingBreakdownSchema.optional(), total: z.number().int().nonnegative(), acceptedQuote: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
@@ -73,6 +75,7 @@ const cancelRequest = z.object({ orderReference: z.string().min(1).max(128), sta
 const schemas = {
   catalog, quote: quotation, checkout: z.object({ checkoutUrl: checkoutUrl.nullable(), status: purchaserStatusSchema }).strict(),
   status: z.object({ status: purchaserStatusSchema }).strict(), cancel: purchaseCancellationResultSchema, "cancel-request": cancelRequest,
+  "gift-ticket": giftTicketResponseSchema,
   webhook: z.object({ received: z.literal(true), duplicate: z.boolean().optional(), ignored: z.boolean().optional(),
     quarantined: z.boolean().optional(), reviewRequired: z.boolean().optional() }).strict(),
 };

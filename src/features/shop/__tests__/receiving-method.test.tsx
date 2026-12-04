@@ -138,10 +138,10 @@ describe("購入画面が商品一覧の応答を読むとき（ブラウザ側�
   it("この読み方は、購入画面の商品一覧の検査の中の deliveryMethods だけに使う", () => {
     // 商品一覧の形は1か所（purchase-catalog.ts）にあり、購入画面とトップページが同じものを使う。
     const catalogSource = read("src/features/shop/purchase-catalog.ts");
-    expect(catalogSource).toContain("acceptingOrders: z.boolean(), deliveryMethods: catalogDeliveryMethodsSchema, reception: catalogReceptionSchema, roastBatch: roastBatchSchema.nullable().optional() }).strict();");
+    expect(catalogSource).toContain("deliveryMethods: catalogDeliveryMethodsSchema, reception: catalogReceptionSchema, roastBatch: roastBatchSchema.nullable().optional()");
     expect(catalogSource.match(/catalogDeliveryMethodsSchema/g)).toHaveLength(2);
     expect(panel).not.toContain("catalogDeliveryMethodsSchema");
-    expect(panel).toContain('import { catalogProductSchema, catalogSchema, postPurchase as post, type Catalog } from "../purchase-catalog";');
+    expect(panel).toContain('catalogProductSchema, catalogSchema, postPurchase as post');
     expect(panel.match(/catalogSchema\.parse\(/g)).toHaveLength(3);
     expect(catalogSource.match(/catalogSchema\.parse\(/g)).toHaveLength(1);
     expect(catalogDeliveryMethodsSchema.parse(undefined)).toBeUndefined();
@@ -184,7 +184,7 @@ describe("方法ごとの依頼の本文", () => {
     expect(panel).toContain('const result = await send("quote", quoteRequestBody(session.cart, method));');
     expect(panel).toContain('const result = await send("checkout", checkoutRequestBody(attempt, readRoastAttempt(sessionStorage, attempt.purchaseKey)), campaign);');
     expect(panel.match(/send\("(quote|checkout)"/g)).toHaveLength(2);
-    expect(panel).toContain('acceptedQuote: currentQuotation.acceptedQuote, ...(method === "shipping" ? {} : { deliveryMethod: method }), form: checkoutFormWire(form, method) };');
+    expect(panel).toContain('acceptedQuote: currentQuotation.acceptedQuote, ...(method === "shipping" ? {} : { deliveryMethod: method }), form: checkoutFormWire(form, method, gift, giftOnly) };');
     // 商品一覧・状況の本文は今までと同じ。
     expect(panel).toContain('await post("catalog", {})');
     expect(panel).toContain('await send("status", { purchaseKey: session.attempt.purchaseKey })');
@@ -455,7 +455,8 @@ describe("利用規約 第3条と特定商取引法の表記", () => {
     expect(terms).toContain(added);
     expect(terms).toContain(intro);
     expect(terms).toMatch(otherProducts);
-    expect(terms).toContain("ご購入日から6か月後まで");
+    expect(terms).toContain("ご購入日の6か月後の同じ日の終わりまで（日本時間）");
+    expect(terms).toContain("体験日は期限後でも選べます");
     const unchanged = terms.replace(added, "").replace(intro, "").replace(otherProducts, "").replace("misocacoffee.com", "misoca-coffee.vercel.app");
     // layer3 の利用規約表示の SHA-256（logs/layer4-baseline-render.json）。
     expect(sha256(unchanged)).toBe("189eb07e8f7a960b71581d44f6e64d1bf781ea613b3718d03a56bb7b84a3995e");

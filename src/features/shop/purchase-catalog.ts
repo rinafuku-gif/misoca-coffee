@@ -14,9 +14,15 @@ export const catalogProductSchema = z.object({ skuId: z.string(), name: z.string
 // shape = shipping only, as before (it never fails the catalog). reception: present only when the reception
 // switch is open AND the site asked for it. Absent, or not in the agreed shape, keeps the fixed sentence (G-4).
 // Neither ever fails the catalog itself. Every other field is checked as strictly as before.
-export const catalogSchema = z.object({ items: z.array(catalogProductSchema.extend({ merchandising: productCardSettingsSchema.optional().catch(undefined) })).max(50), nextOffset: z.number().int().nonnegative().nullable(), acceptingOrders: z.boolean(), deliveryMethods: catalogDeliveryMethodsSchema, reception: catalogReceptionSchema, roastBatch: roastBatchSchema.nullable().optional() }).strict();
+export const catalogSchema = z.object({ items: z.array(catalogProductSchema.extend({ merchandising: productCardSettingsSchema.optional().catch(undefined) })).max(50), nextOffset: z.number().int().nonnegative().nullable(), acceptingOrders: z.boolean(), deliveryMethods: catalogDeliveryMethodsSchema, reception: catalogReceptionSchema, roastBatch: roastBatchSchema.nullable().optional(),
+  roastingGiftSku: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/).optional() }).strict();
 export type Catalog = z.infer<typeof catalogSchema>;
 export type CatalogProduct = z.infer<typeof catalogProductSchema>;
+
+export function roastingGiftProduct(catalog: Catalog): CatalogProduct | undefined {
+  if (!catalog.roastingGiftSku || !catalog.acceptingOrders) return undefined;
+  return catalog.items.find(item => item.skuId === catalog.roastingGiftSku && item.kind === "gift" && item.unitPrice === 8800 && item.maxQuantity > 0);
+}
 
 /** One request to the purchase routes (same options everywhere). 429 = PURCHASE_BUSY. */
 export async function postPurchase(action: string, body: unknown, campaign?: string) {
