@@ -31,14 +31,14 @@
 |--------|----|----------|------|
 | `--color-karekusa` | `#5F5E4A` | 枯草色 | プライマリ。CTAボーダー、テキストリンク、アクセント |
 | `--color-karekusa-dark` | `#4A4B3A` | 枯草・濃 | hover時のkarekusa濃色 |
-| `--color-ainezu` | `#A0A1B5` | 藍鼠 | フッター内サブテキスト、アイコン |
+| `--color-ainezu` | `#C2C3D0` | 藍鼠 | フッター内サブテキスト、アイコン（2026-12-05 読みやすさのため明るく。紺鼠の上で 4.5:1 以上）|
 | `--color-konsumi` | `#4A4B5F` | 紺鼠 | 見出し、フッター背景。日本的な藍がかったダーク |
 | `--color-gold` | `#C8973E` | 金 | 最重要アクセント。CTAボタン、ラインアクセント、セクションラベル |
 | `--color-gold-dark` | `#B5862F` | 金・濃 | gold のhover |
 | `--color-kominka-white` | `#F7F6F1` | 古民家白 | body背景。黄みがかった和紙色 |
 | `--color-tsuchikabe` | `#EDE8DF` | 土壁 | セクション背景のバリエーション |
 | `--color-sumi` | `#2A2A2A` | 墨 | body文字色。真っ黒ではない |
-| `--color-haicha` | `#7A7569` | 灰茶 | 本文サブテキスト、キャプション |
+| `--color-haicha` | `#69645A` | 灰茶 | 本文サブテキスト、キャプション（2026-12-05 読みやすさのため濃く。生成りの上で 5.4:1）|
 | `--color-usuzumi` | `#D5D1C9` | 薄墨 | ボーダー。`border-usuzumi/30` などで使う |
 | `--color-error` | `#D9534F` | — | エラー表示のみ |
 | `--color-success` | `#5CB85C` | — | 完了・成功表示のみ |
