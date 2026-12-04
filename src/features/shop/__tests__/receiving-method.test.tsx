@@ -449,11 +449,13 @@ describe("利用規約 第3条と特定商取引法の表記", () => {
     for (const sentence of article3.slice(0, 3)) expect(source).toContain(`<li>${sentence}</li>`);
     expect(article3.slice(0, 3)).toEqual([purchaseConditions.shipping, purchaseConditions.customerReturn, purchaseConditions.defect]);
   });
-  it("規約のほかの条は変えていない（第3条に足した行を除くと、変える前と同じ）", () => {
+  it("第1条の現行ドメインと第3条の追記を除くと従来の規約と同じ", () => {
     // 変える前（layer3）の利用規約の表示の sha256。logs/layer4-baseline-render.json に控えてある。
     const added = [...Object.values(receivingTerms), scheduledTerms].map(sentence => `<li>${sentence}</li>`).join("");
     expect(terms).toContain(added);
-    expect(sha256(terms.replace(added, ""))).toBe("189eb07e8f7a960b71581d44f6e64d1bf781ea613b3718d03a56bb7b84a3995e");
+    expect(terms).toContain("（misocacoffee.com）");
+    const normalized = terms.replace(added, "").replace("（misocacoffee.com）", "（misoca-coffee.vercel.app）");
+    expect(sha256(normalized)).toBe("189eb07e8f7a960b71581d44f6e64d1bf781ea613b3718d03a56bb7b84a3995e");
   });
   it("購入画面の条件の欄に出す受け取りの文は、規約と一字も違わない", () => {
     expect(receivingCopy.conditions.local_delivery[0].text).toBe(article3[4]);

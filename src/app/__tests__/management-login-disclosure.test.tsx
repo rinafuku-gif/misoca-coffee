@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import InfoPage, { metadata } from "../management-login-info/page";
 import PrivacyPage from "../privacy/page";
-const siteOrigin = "https://misoca-coffee.vercel.app";
+const siteOrigin = "https://misocacoffee.com";
 
 describe("management login disclosure candidate", () => {
   it("explains sender-only Google access without presenting a live login or sending action", () => {
