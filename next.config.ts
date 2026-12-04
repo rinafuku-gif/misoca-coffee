@@ -1,6 +1,20 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
+const siteContentSecurityPolicy = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://js.stripe.com",
+  "connect-src 'self' https://api.stripe.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://api.open-meteo.com https://get.geojs.io",
+  "frame-src https://js.stripe.com https://www.google.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' data: https: blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   // Revocable media uses its checked direct route, never the optimizer cache.
   images: {
@@ -13,10 +27,6 @@ const nextConfig: NextConfig = {
     root: path.resolve(__dirname),
   },
   rewrites: async () => [
-    {
-      source: "/shindan",
-      destination: "/shindan.html",
-    },
     // Decap CMS（管理画面）。/admin は既存の注文管理ダッシュボード(src/app/admin)が
     // 使用中のため、CMSは /cms に配置する。index.html 内の <base href="/cms/"> が
     // 相対パス解決を担うため、トレイリングスラッシュの有無どちらでも動作する。
@@ -30,6 +40,11 @@ const nextConfig: NextConfig = {
     },
   ],
   redirects: async () => [
+    {
+      source: "/shindan.html",
+      destination: "/shindan",
+      permanent: false,
+    },
     {
       source: "/menu",
       destination: "/shop",
@@ -56,19 +71,7 @@ const nextConfig: NextConfig = {
       headers: [
         {
           key: "Content-Security-Policy",
-          value: [
-            "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://js.stripe.com",
-            "connect-src 'self' https://api.stripe.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://api.open-meteo.com https://get.geojs.io",
-            "frame-src https://js.stripe.com https://www.google.com",
-            "font-src 'self' https://fonts.gstatic.com",
-            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-            "img-src 'self' data: https: blob:",
-            "object-src 'none'",
-            "base-uri 'self'",
-            "form-action 'self'",
-            "frame-ancestors 'none'",
-          ].join("; "),
+          value: siteContentSecurityPolicy,
         },
         { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
         { key: "X-Frame-Options", value: "SAMEORIGIN" },

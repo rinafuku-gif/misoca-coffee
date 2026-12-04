@@ -5,6 +5,7 @@
  * look. No data loading, prices or cart state live here. */
 import Image from "next/image";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
+import { shippingFeeNotation, tshirtShippingFeeNotation } from "../receiving-method";
 
 export function ArrowIcon({ className = "w-4 h-4" }: { className?: string }) {
   return <svg aria-hidden="true" className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
@@ -69,13 +70,19 @@ export function NewArrivalBanner({ paused = false }: { paused?: boolean }) {
 }
 
 /** Freshness promise strip shown above the bean lineup while selling. */
-export function FreshnessStrip() {
+export function FreshnessStrip({ scheduled = false }: { scheduled?: boolean } = {}) {
   return <section className="bg-konsumi py-6 overflow-hidden">
     <div className="max-w-4xl mx-auto px-4 text-center">
       <p className="text-white/80 text-sm md:text-base tracking-wider font-light">
-        すべてスペシャルティグレード ／ ご注文後7日以内に発送 ／ 全国一律
-        ¥370（¥5,000以上で送料無料）
+        すべてスペシャルティグレード ／ {scheduled ? "焙煎日・発送予定日を表示" : "ご注文後7日以内に発送"}
       </p>
+      <p className="mt-2 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm leading-relaxed text-white/80">
+        <span>コーヒーの送料 {shippingFeeNotation}</span>
+        <span>Tシャツは別送・送料無料の条件に満たない場合は{tshirtShippingFeeNotation}</span>
+      </p>
+      {!scheduled && <p className="mt-2 text-sm leading-relaxed text-white/80">
+        焙煎豆の焙煎・発送予定日は、ご注文内容の確認後にメールでお知らせします。
+      </p>}
     </div>
   </section>;
 }

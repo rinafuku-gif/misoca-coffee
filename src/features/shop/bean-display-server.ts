@@ -1,5 +1,7 @@
 // Server only. Read-only: no Notion write, no price, stock or order decision.
-import { notion, getSelect } from "@/shared/notion/client";
+import { notion, getRichText, getSelect } from "@/shared/notion/client";
+import { knownRecordedLotKey } from "@/features/roast-diagnosis/recorded-basis";
+import { liveRecordedLotKey } from "@/features/roast-diagnosis/live-tastings";
 import { boundedExternal } from "./ledger/timeout";
 import { readNotionProductFields } from "./notion-product-fields";
 import { beanDisplaySchema, type BeanDisplay, type ProductCategory } from "./bean-display";
@@ -9,6 +11,8 @@ export const BEAN_DISPLAY_TIMEOUT_MS = 8000;
 export const BEAN_DISPLAY_REUSE_MS = 60000;
 type RecordValue = Record<string, unknown>;
 const record = (value: unknown): RecordValue | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : null;
+import { readTshirtVariant } from "./tshirt";
+
 const pageId = (value: unknown): string | null => typeof value === "string" && /^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(value) ? value.replace(/-/g, "").toLowerCase() : null;
 const fail = (): never => { throw new Error("BEAN_DISPLAY_UNAVAILABLE"); };
 
@@ -31,18 +35,26 @@ export function productCategory(props: Record<string, RecordValue>): ProductCate
   if (prop.type !== "select") return null;
   const kind = getSelect(prop);
   if (!kind) return "豆";
-  return kind === "豆" || kind === "ドリップバッグ" || kind === "その他" ? kind : null;
+  return kind === "豆" || kind === "ドリップバッグ" || kind === "その他" || kind === "Tシャツ" ? kind : null;
 }
 
-/** One live page of the product source whose EC販売ステータス is 販売中. The
- * query filter asks for that already; it is checked again here per page. */
-function sellingPage(raw: unknown, source: string): { id: string; props: Record<string, RecordValue> } | null {
+/** Validate the source and lifecycle before reading a product page. */
+function productPage(raw: unknown, source: string): { id: string; props: Record<string, RecordValue> } | null {
   const page = record(raw), parent = record(page?.parent), props = record(page?.properties);
   if (!page || !props || page.object !== "page" || page.in_trash !== false || page.archived !== false && page.archived !== undefined) return null;
   if (parent?.type !== "data_source_id" || pageId(parent.data_source_id) !== source) return null;
-  const sale = record(props["EC販売ステータス"]);
-  if (sale?.type !== "status" || record(sale.status)?.name !== "販売中") return null;
   const id = pageId(page.id); return id ? { id, props: props as Record<string, RecordValue> } : null;
+}
+
+async function roastReferences(props: Record<string, RecordValue>) {
+  const [roastWorldLotKey, roastWorldLiveLotKey] = await Promise.all([
+    knownRecordedLotKey(getRichText(props["RoastWorldの豆名"])),
+    liveRecordedLotKey(getRichText(props["RoastWorldの豆ID"]).trim()),
+  ]);
+  return {
+    ...(roastWorldLotKey ? { roastWorldLotKey } : {}),
+    ...(roastWorldLiveLotKey ? { roastWorldLiveLotKey } : {}),
+  };
 }
 
 export async function readSellingBeanDisplays(): Promise<BeanDisplay[]> {
@@ -55,11 +67,19 @@ export async function readSellingBeanDisplays(): Promise<BeanDisplay[]> {
   if (!response || !Array.isArray(response.results)) return fail();
   const seen = new Set<string>(), items: BeanDisplay[] = [];
   for (const raw of response.results.slice(0, 100)) {
-    const page = sellingPage(raw, source); if (!page || seen.has(page.id)) continue;
+    const page = productPage(raw, source); if (!page || seen.has(page.id)) continue;
+    const sale = record(page.props["EC販売ステータス"]);
+    if (sale?.type !== "status" || record(sale.status)?.name !== "販売中") continue;
     const fields = readNotionProductFields(page.id, page.props);
     // Only a Notion-hosted file goes through the checked image route; an
     // external URL is not shown (it is not an allowed image source here).
-    const parsed = beanDisplaySchema.safeParse({ ...fields, image: fields.image === `/api/notion-image/${page.id}` ? fields.image : "", category: productCategory(page.props) });
+    const category = productCategory(page.props);
+    const tshirt = category === "Tシャツ" ? readTshirtVariant(page.props) : null;
+    const parsed = beanDisplaySchema.safeParse({
+      ...fields, image: fields.image === `/api/notion-image/${page.id}` ? fields.image : "", category,
+      ...(tshirt ? { tshirt } : {}),
+      ...(category === "豆" ? await roastReferences(page.props) : {}),
+    });
     if (parsed.success) { seen.add(page.id); items.push(parsed.data); }
   }
   return items;
@@ -67,14 +87,17 @@ export async function readSellingBeanDisplays(): Promise<BeanDisplay[]> {
 
 /** Reuses one successful read for a minute inside a process; concurrent
  * requests share one Notion call. Failures are never kept. */
-export function createBeanDisplayReader(read: () => Promise<BeanDisplay[]> = readSellingBeanDisplays, now: () => number = () => Date.now()) {
-  let kept: { at: number; items: BeanDisplay[] } | null = null;
-  let pending: Promise<BeanDisplay[]> | null = null;
-  return async (): Promise<BeanDisplay[]> => {
+function cacheBeanRead<T>(read: () => Promise<T>, now: () => number = () => Date.now()) {
+  let kept: { at: number; items: T } | null = null;
+  let pending: Promise<T> | null = null;
+  return async (): Promise<T> => {
     const at = now();
     if (kept && at >= kept.at && at - kept.at < BEAN_DISPLAY_REUSE_MS) return structuredClone(kept.items);
     pending ??= read().then(items => { kept = { at: now(), items: structuredClone(items) }; return items; }).finally(() => { pending = null; });
     return structuredClone(await pending);
   };
+}
+export function createBeanDisplayReader(read: () => Promise<BeanDisplay[]> = readSellingBeanDisplays, now?: () => number) {
+  return cacheBeanRead(read, now);
 }
 export const readBeanDisplays = createBeanDisplayReader();

@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/shared/site-origin";
 import type { Metadata } from "next";
 import ShopCatalog from "@/features/shop/components/ShopCatalog";
 import { PurchasePanel } from "@/features/shop/components/PurchasePanel";
@@ -8,7 +9,7 @@ const title = "オンラインショップ";
 const description = SHOP_PAUSED
   ? "三十日珈琲 Shared Roastingのコーヒー豆とギフトのご案内。現在、Webでの注文受付を休止しています。"
   : "三十日珈琲 Shared Roastingのコーヒー豆とギフトのご案内。商品と購入方法をご確認いただけます。";
-const url = "https://misoca-coffee.vercel.app/shop";
+const url = `${siteOrigin}/shop`;
 
 // Page-level metadata avoids making /shop the canonical of child order pages.
 export const metadata: Metadata = {

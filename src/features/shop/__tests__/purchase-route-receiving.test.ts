@@ -31,6 +31,22 @@ describe("サイトの受け口は、受け取り方法の項目を落とさず�
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
+  it("新旧の正式なURLを許可し、別サイトやOriginの食い違いは中継しない", async () => {
+    const primary = "https://misocacoffee.com";
+    const previous = "https://misoca-coffee.vercel.app";
+    const rogue = "https://wrong.invalid";
+    vi.stubEnv("MISOCA_PURCHASE_SITE_ORIGIN", previous);
+    answer = () => ({ items: [], nextOffset: null, acceptingOrders: true });
+    const send = (host: string, origin: string) => purchasePost(new Request(host + "/api/ec/purchase/catalog", {
+      method: "POST", headers: { origin, "content-type": "application/json", "x-forwarded-for": "192.0.2.1" }, body: "{}",
+    }));
+    expect((await send(primary, primary)).status).toBe(200);
+    expect((await send(previous, previous)).status).toBe(200);
+    expect((await send(primary, previous)).status).toBe(403);
+    expect((await send(rogue, rogue)).status).toBe(403);
+    expect(seen.map(call => call.headers["x-misoca-site-origin"])).toEqual([primary, previous]);
+  });
+
   it("全部の経路で、管理側への依頼にヘッダ x-misoca-delivery-methods: v1 と x-misoca-reception: v1 を1つずつ足す", async () => {
     const answers: Record<string, unknown> = {
       catalog: { items: [], nextOffset: null, acceptingOrders: true },
@@ -45,10 +61,11 @@ describe("サイトの受け口は、受け取り方法の項目を落とさず�
     for (const request of seen) {
       expect(request.headers["x-misoca-delivery-methods"]).toBe("v1");
       expect(request.headers["x-misoca-reception"]).toBe("v1");
+      expect(request.headers["x-misoca-roast-batch"]).toBe("v1");
       const isCatalog = request.url.endsWith("/catalog");
       expect(request.headers["x-misoca-product-card"]).toBe(isCatalog ? "v1" : undefined);
       expect(Object.keys(request.headers).sort()).toEqual(["authorization", "content-type", "x-misoca-at", "x-misoca-client", "x-misoca-delivery-methods",
-        ...(isCatalog ? ["x-misoca-product-card"] : []), "x-misoca-reception", "x-misoca-request-id", "x-misoca-site-origin"]);
+        ...(isCatalog ? ["x-misoca-product-card"] : []), "x-misoca-reception", "x-misoca-request-id", "x-misoca-roast-batch", "x-misoca-site-origin"]);
     }
   });
 

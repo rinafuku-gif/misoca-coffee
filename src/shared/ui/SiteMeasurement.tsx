@@ -5,11 +5,9 @@ import { GoogleAnalytics } from "@next/third-parties/google";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
-/** The purchase page, the order-status page and the cancel-request page (its
- * link carries a private token) are kept out of visit measurement. All are
- * entered by a full page load, so on those pages the measurement scripts are
- * never loaded at all. */
-const unmeasured = ["/shop/order", "/shop/success", "/shop/order-cancel"] as const;
+/** Checkout-related pages and the standalone roast diagnosis are outside site
+ * measurement. The standalone diagnosis carried no analytics as a static page. */
+const unmeasured = ["/shop/order", "/shop/success", "/shop/order-cancel", "/shindan"] as const;
 
 export const isUnmeasuredPath = (pathname: string) =>
   unmeasured.some(page => pathname === page || pathname.startsWith(`${page}/`));

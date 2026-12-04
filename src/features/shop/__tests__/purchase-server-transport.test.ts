@@ -7,14 +7,30 @@ const req = (path = "catalog", body = "{}", headers: Record<string, string> = {}
 });
 const success = () => Response.json({ items: [], nextOffset: null, acceptingOrders: false });
 describe("公開サイトとEC台帳の専用接続", () => {
+  it("LINEの共通配信IDは新規決済のヘッダーだけに渡し、決済本文は変更しない", async () => {
+    const campaign = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const body = '{"fixture":true}';
+    const send = vi.fn(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      expect(await request.text()).toBe(body);
+      expect(request.headers.has("cookie")).toBe(false);
+      return path.endsWith("/catalog") ? success() : Response.json({ error: "SALES_PAUSED" }, { status:503 });
+    });
+    const proxy = createPurchaseWebsiteProxy({ ...config, send });
+    await proxy(req("checkout", body, { "x-misoca-line-shop":campaign }));
+    await proxy(req("quote", body, { "x-misoca-line-shop":campaign }));
+    await proxy(req("checkout", body, { "x-misoca-line-shop":"invalid" }));
+    expect(send.mock.calls.map(([request]) => request.headers.get("x-misoca-line-shop"))).toEqual([campaign, null, null]);
+  });
   it("固定した宛先へ一度だけ送り、ブラウザの権限・Cookieを転送しない", async () => {
     const send = vi.fn(async (request: Request) => {
       expect(request.url).toBe(backendOrigin + "/api/ec/purchase/catalog");
       // x-misoca-delivery-methods: the website states that it can read `deliveryMethods` in a catalog answer (added with the receiving methods).
       // x-misoca-reception: the website states that it can read `reception` in a catalog answer (added with the reception switch, H).
-      expect([...request.headers.keys()].sort()).toEqual(["authorization", "content-type", "x-misoca-at", "x-misoca-client", "x-misoca-delivery-methods", "x-misoca-product-card", "x-misoca-reception", "x-misoca-request-id", "x-misoca-site-origin"]);
+      expect([...request.headers.keys()].sort()).toEqual(["authorization", "content-type", "x-misoca-at", "x-misoca-client", "x-misoca-delivery-methods", "x-misoca-product-card", "x-misoca-reception", "x-misoca-request-id", "x-misoca-roast-batch", "x-misoca-site-origin"]);
       expect(request.headers.get("x-misoca-delivery-methods")).toBe("v1");
       expect(request.headers.get("x-misoca-reception")).toBe("v1");
+      expect(request.headers.get("x-misoca-roast-batch")).toBe("v1");
       expect(request.headers.get("x-misoca-product-card")).toBe("v1");
       expect(request.headers.get("authorization")).toBe(`Bearer ${serverKey}`);
       expect(request.redirect).toBe("manual");
@@ -24,6 +40,16 @@ describe("公開サイトとEC台帳の専用接続", () => {
     expect(response.status).toBe(200); expect(send).toHaveBeenCalledTimes(1);
     expect(response.headers.get("cache-control")).toMatch(/no-store/);
     expect(await response.text()).not.toContain(serverKey);
+  });
+  it("体験在庫のヘッダーは専用のサイト処理からカタログにだけ渡す", async () => {
+    const header = "x-misoca-experience-stock";
+    const send = vi.fn(async (_request: Request) => success());
+    const ordinary = createPurchaseWebsiteProxy({ ...config, send });
+    const experience = createPurchaseWebsiteProxy({ ...config, send, catalogView: "experience" });
+    await ordinary(req("catalog", "{}", { [header]: "v1" }));
+    await experience(req("catalog"));
+    await experience(req("quote", "{}"));
+    expect(send.mock.calls.map(([request]) => request.headers.get(header))).toEqual([null, "v1", null]);
   });
   it.each(["catalog?extra=1", "../operations/profile", "unknown", "catalog%2fextra"])("余計な経路を外部へ送らない %s", async path => {
     const send = vi.fn(async () => success());

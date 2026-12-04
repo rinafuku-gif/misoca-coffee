@@ -27,10 +27,14 @@ const legalLinks = [
 ] as const;
 
 /** The final-confirmation items next to the pay button, compact. */
-export function CheckoutTerms({ method }: { method: DeliveryMethod }) {
+export function CheckoutTerms({ method, scheduled = false, hasRoastedBeans = false }: { method: DeliveryMethod; scheduled?: boolean; hasRoastedBeans?: boolean }) {
   return <section aria-label="お支払い・お届け・返品" className="text-xs leading-relaxed text-haicha">
     <dl className="space-y-1.5">
-      {checkoutTermsRows(method).map(row => <div key={row.term} className="grid grid-cols-[4.5em_1fr] gap-2"><dt className="text-karekusa">{row.term}</dt><dd className="min-w-0 break-words">{row.text}</dd></div>)}
+      {checkoutTermsRows(method).map(row => <div key={row.term} className="grid grid-cols-[4.5em_1fr] gap-2"><dt className="text-karekusa">{row.term}</dt><dd className="min-w-0 break-words">{scheduled && /焙煎|7日/.test(row.text) && !/不備/.test(row.text) ? "今回の焙煎日・発送予定は上の注文内容をご覧ください。" : row.text}</dd></div>)}
+      {!scheduled && hasRoastedBeans && <div className="grid grid-cols-[4.5em_1fr] gap-2">
+        <dt className="text-karekusa">日程の連絡</dt>
+        <dd>{method === "shipping" ? "焙煎・発送予定日" : "焙煎・お渡しの予定"}は、ご注文内容の確認後にメールでお知らせします。</dd>
+      </div>}
     </dl>
     <ul className="mt-1 flex flex-wrap gap-x-5">
       {legalLinks.map(link => <li key={link.href}><a href={link.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-xs text-karekusa underline decoration-usuzumi underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-karekusa">{link.label}<span className="sr-only">（別のタブで開きます）</span></a></li>)}

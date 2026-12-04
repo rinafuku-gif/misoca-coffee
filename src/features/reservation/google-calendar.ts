@@ -1,10 +1,13 @@
-import { google } from "googleapis";
 import type { calendar_v3 } from "googleapis";
 import crypto from "crypto";
+import { getCalendarClient, getCalendarId } from "./calendar-client";
+import { calendarMonthBounds, calcGroupBookedGuests, checkoutStopTime, classifyEventType, toDateString, toTimeString } from "./calendar-slot-state";
+import type { ExperienceType } from "./slot-management-contract";
 
 // ---- 型定義 ----------------------------------------------------------------
 
-export type ExperienceType = "プライベート焙煎体験" | "グループ焙煎体験" | "出張焙煎体験";
+export type { ExperienceType } from "./slot-management-contract";
+export { calcGroupBookedGuests } from "./calendar-slot-state";
 
 // クライアントコンポーネントからも安全に参照できるよう定数ファイルから再エクスポート
 import { GROUP_MAX_GUESTS, GROUP_MIN_GUESTS } from "./group-reservation-constants";
@@ -19,79 +22,6 @@ export interface CalendarSlot {
   summary: string;
   /** グループ焙煎体験のみ: 残り受け入れ可能人数 */
   groupRemainingCapacity?: number;
-}
-
-// ---- シングルトン -----------------------------------------------------------
-
-let _auth: ReturnType<typeof createAuth> | null = null;
-
-function getRequiredEnv(key: string): string {
-  const value = process.env[key];
-  if (!value) {
-    throw new Error(`${key} is not configured`);
-  }
-  return value;
-}
-
-function createAuth() {
-  // 方式1: GOOGLE_APPLICATION_CREDENTIALS（JSONファイルパス、ローカル開発用）
-  const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-  if (credPath) {
-    const fs = require("fs") as typeof import("fs");
-    const creds = JSON.parse(fs.readFileSync(credPath, "utf-8"));
-    return new google.auth.JWT({
-      email: creds.client_email,
-      key: creds.private_key,
-      scopes: ["https://www.googleapis.com/auth/calendar"],
-    });
-  }
-
-  // 方式2: GOOGLE_SERVICE_ACCOUNT_JSON（JSON全体をBase64エンコード、Vercel本番用）
-  const jsonBase64 = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-  if (jsonBase64) {
-    const creds = JSON.parse(Buffer.from(jsonBase64, "base64").toString("utf-8"));
-    return new google.auth.JWT({
-      email: creds.client_email,
-      key: creds.private_key,
-      scopes: ["https://www.googleapis.com/auth/calendar"],
-    });
-  }
-
-  throw new Error("GOOGLE_APPLICATION_CREDENTIALS or GOOGLE_SERVICE_ACCOUNT_JSON is required");
-}
-
-function getAuth() {
-  if (!_auth) {
-    _auth = createAuth();
-  }
-  return _auth;
-}
-
-function getCalendarClient() {
-  return google.calendar({ version: "v3", auth: getAuth() });
-}
-
-function getCalendarId(): string {
-  return getRequiredEnv("GOOGLE_CALENDAR_ID");
-}
-
-// ---- グループ予約ヘルパー ---------------------------------------------------
-
-/**
- * イベント説明文から「来店人数: X名」の合計を算出する。
- * グループ枠は複数の予約者情報が区切り線（────）で区切られて追記されるため
- * 全行を走査して合計する。
- */
-export function calcGroupBookedGuests(description: string): number {
-  const lines = description.split("\n");
-  let total = 0;
-  for (const line of lines) {
-    const m = line.match(/^来店人数:\s*(\d+)名/);
-    if (m) {
-      total += parseInt(m[1], 10);
-    }
-  }
-  return total;
 }
 
 /**
@@ -120,35 +50,6 @@ function resolveExperienceType(summary: string): ExperienceType {
   return "プライベート焙煎体験";
 }
 
-// ---- 日時パース ------------------------------------------------------------
-
-function toDateString(dateTime: string): string {
-  // dateTime は ISO8601 (e.g. "2024-11-01T10:00:00+09:00")
-  // Vercel(UTC) 環境でもずれないよう JST ロケールで変換する
-  const d = new Date(dateTime);
-  const parts = d
-    .toLocaleDateString("ja-JP", {
-      timeZone: "Asia/Tokyo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    })
-    .split("/");
-  // ja-JP ロケールは "YYYY/MM/DD" 形式で返る
-  return `${parts[0]}-${parts[1]}-${parts[2]}`;
-}
-
-function toTimeString(dateTime: string): string {
-  const d = new Date(dateTime);
-  // Vercel(UTC) 環境でもずれないよう JST ロケールで変換する
-  return d.toLocaleTimeString("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-}
-
 // ---- 公開API ----------------------------------------------------------------
 
 /**
@@ -163,17 +64,9 @@ export async function getAvailableSlots(
   const calendar = getCalendarClient();
   const calendarId = getCalendarId();
 
-  // JST オフセットを明示してタイムゾーンずれを防ぐ
-  const mm = String(month).padStart(2, "0");
-  const lastDay = new Date(year, month, 0).getDate();
-  const lastDayStr = String(lastDay).padStart(2, "0");
-  const timeMin = `${year}-${mm}-01T00:00:00+09:00`;
-  const timeMax = `${year}-${mm}-${lastDayStr}T23:59:59+09:00`;
-
   const response = await calendar.events.list({
     calendarId,
-    timeMin,
-    timeMax,
+    ...calendarMonthBounds(year, month),
     singleEvents: true,
     orderBy: "startTime",
     maxResults: 250,
@@ -186,11 +79,12 @@ export async function getAvailableSlots(
   for (const event of events) {
     const summary = event.summary ?? "";
     const eventId = event.id ?? "";
-    if (!eventId) continue;
+    if (!eventId || checkoutStopTime(event) !== null) continue;
 
     const startDateTime = event.start?.dateTime ?? "";
     const endDateTime = event.end?.dateTime ?? "";
-    const isGroupEvent = summary.includes("グループ");
+    const type = classifyEventType(event) ?? resolveExperienceType(summary);
+    const isGroupEvent = type === "グループ焙煎体験";
 
     if (isGroupEvent) {
       // グループ枠: 「予約可能」または「予約中」（満席は除外）
@@ -221,7 +115,7 @@ export async function getAvailableSlots(
         date: toDateString(startDateTime),
         startTime: toTimeString(startDateTime),
         endTime: toTimeString(endDateTime),
-        experienceType: resolveExperienceType(summary),
+        experienceType: type,
         summary,
       });
     }
@@ -235,23 +129,38 @@ export async function getAvailableSlots(
  * - プライベート・出張: タイトルに「予約可能」が含まれている場合のみ true
  * - グループ: 「予約可能」または「予約中」かつ残り人数 > 0 の場合 true
  */
-export async function isSlotAvailable(eventId: string): Promise<boolean> {
-  const calendar = getCalendarClient();
-  const calendarId = getCalendarId();
+export type AllowStoppedCheckout = (stoppedAt: number) => Promise<boolean>;
 
-  const response = await calendar.events.get({ calendarId, eventId });
-  const summary = response.data.summary ?? "";
-  const isGroup = summary.includes("グループ");
+export class IntakeStopped extends Error {
+  constructor() { super("RESERVATION_INTAKE_STOPPED"); }
+}
 
-  if (isGroup) {
-    const isBookable = summary.includes("予約可能") || summary.includes("予約中");
-    if (!isBookable) return false;
-    const description = response.data.description ?? "";
-    const booked = calcGroupBookedGuests(description);
-    return booked < GROUP_MAX_GUESTS;
+export class ReservationSlotConflict extends Error {
+  constructor() { super("RESERVATION_SLOT_CONFLICT"); }
+}
+
+async function canUseSlot(event: calendar_v3.Schema$Event, allowStopped?: AllowStoppedCheckout) {
+  const stopped = checkoutStopTime(event);
+  if (stopped !== null) {
+    if (allowStopped && !await allowStopped(stopped)) throw new IntakeStopped();
+    if (!allowStopped) return false;
   }
-
+  const summary = event.summary ?? "";
+  const type = classifyEventType(event) ?? resolveExperienceType(summary);
+  if (type === "グループ焙煎体験") {
+    return (summary.includes("予約可能") || summary.includes("予約中"))
+      && calcGroupBookedGuests(event.description ?? "") < GROUP_MAX_GUESTS;
+  }
   return summary.includes("予約可能");
+}
+
+export async function isSlotAvailable(eventId: string, options?: {
+  type?: string;
+  allowStopped?: AllowStoppedCheckout;
+}): Promise<boolean> {
+  const { data: event } = await getCalendarClient().events.get({ calendarId: getCalendarId(), eventId });
+  const type = classifyEventType(event) ?? resolveExperienceType(event.summary ?? "");
+  return (!options?.type || type === options.type) && canUseSlot(event, options?.allowStopped);
 }
 
 /**
@@ -263,8 +172,8 @@ export async function getGroupRemainingCapacity(eventId: string): Promise<number
   const calendarId = getCalendarId();
 
   const response = await calendar.events.get({ calendarId, eventId });
-  const summary = response.data.summary ?? "";
-  if (!summary.includes("グループ")) return null;
+  const type = classifyEventType(response.data) ?? resolveExperienceType(response.data.summary ?? "");
+  if (type !== "グループ焙煎体験") return null;
 
   const description = response.data.description ?? "";
   const booked = calcGroupBookedGuests(description);
@@ -304,22 +213,34 @@ export interface ReservationInfo {
  *   - 説明 → 予約者情報すべて + キャンセルトークン + Stripe Payment Intent ID
  *   - 出張焙煎体験の場合: 開始60分前〜終了30分後に時間を拡張してブロック
  */
-export async function bookSlot(
-  eventId: string,
-  info: ReservationInfo
-): Promise<void> {
+export async function bookSlot(eventId: string, info: ReservationInfo, allowStopped?: AllowStoppedCheckout): Promise<void> {
+  try {
+    await bookSlotOnce(eventId, info, allowStopped);
+  } catch (error) {
+    // A rejected conditional write changed nothing. Re-read only in this
+    // case, including when intake was stopped while payment was in progress.
+    if (!error || typeof error !== "object" || !("code" in error) || error.code !== 412) throw error;
+    await bookSlotOnce(eventId, info, allowStopped);
+  }
+}
+
+async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped?: AllowStoppedCheckout): Promise<void> {
   const calendar = getCalendarClient();
   const calendarId = getCalendarId();
 
-  const isOnsite = info.experienceType === "出張焙煎体験";
-  const isGroup = info.experienceType === "グループ焙煎体験";
+  const { data: event } = await calendar.events.get({ calendarId, eventId });
+  const type = classifyEventType(event) ?? resolveExperienceType(event.summary ?? "");
+  if (!event.etag || type !== info.experienceType || !await canUseSlot(event, allowStopped)) throw new ReservationSlotConflict();
+  const conditional = { headers: { "If-Match": event.etag } };
+  const isOnsite = type === "出張焙煎体験";
+  const isGroup = type === "グループ焙煎体験";
 
   if (isGroup) {
     // ---- グループ予約: 追記方式 ----
-    const eventRes = await calendar.events.get({ calendarId, eventId });
-    const existingDescription = eventRes.data.description ?? "";
+    const existingDescription = event.description ?? "";
     const existingBooked = calcGroupBookedGuests(existingDescription);
     const newTotal = existingBooked + info.numberOfGuests;
+    if (newTotal > GROUP_MAX_GUESTS) throw new ReservationSlotConflict();
 
     // 区切り線付きで新予約者ブロックを構築
     const reservationIndex = existingBooked === 0 ? 1
@@ -345,26 +266,15 @@ export async function bookSlot(
       `cancellationToken:${info.cancellationToken}`,
     ].join("\n");
 
-    if (info.paymentIntentId) {
-      const updatedBlock = newBlock + `\nstripePaymentIntentId:${info.paymentIntentId}`;
-      await calendar.events.patch({
-        calendarId,
-        eventId,
-        requestBody: {
-          summary: buildGroupTitle(newTotal),
-          description: existingDescription + updatedBlock,
-        },
-      });
-    } else {
-      await calendar.events.patch({
-        calendarId,
-        eventId,
-        requestBody: {
-          summary: buildGroupTitle(newTotal),
-          description: existingDescription + newBlock,
-        },
-      });
-    }
+    const paymentReference = info.paymentIntentId ? `\nstripePaymentIntentId:${info.paymentIntentId}` : "";
+    await calendar.events.patch({
+      calendarId,
+      eventId,
+      requestBody: {
+        summary: buildGroupTitle(newTotal),
+        description: existingDescription + newBlock + paymentReference,
+      },
+    }, conditional);
     return;
   }
 
@@ -418,9 +328,8 @@ export async function bookSlot(
 
   // 出張焙煎体験: 現在のイベント時刻を取得して開始60分前・終了30分後に拡張
   if (isOnsite) {
-    const eventRes = await calendar.events.get({ calendarId, eventId });
-    const origStart = eventRes.data.start?.dateTime;
-    const origEnd = eventRes.data.end?.dateTime;
+    const origStart = event.start?.dateTime;
+    const origEnd = event.end?.dateTime;
 
     if (origStart && origEnd) {
       const startDate = new Date(origStart);
@@ -445,7 +354,7 @@ export async function bookSlot(
     calendarId,
     eventId,
     requestBody: patchBody,
-  });
+  }, conditional);
 }
 
 export interface SlotDateTime {

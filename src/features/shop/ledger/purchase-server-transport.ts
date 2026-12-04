@@ -1,5 +1,8 @@
 import { timingSafeEqual, randomUUID } from "node:crypto";
+import { lineShopHeader, lineShopSource } from "../line-shop-source";
 import { z } from "zod";
+import { maxBeanGrams, roastBatchHeader, roastBatchSchema } from "../roast-batch";
+import { tshirtShippingBreakdownSchema } from "../tshirt";
 import { purchaserStatusSchema, purchaseCancellationResultSchema, RECEIVING_METHODS, DELIVERY_METHODS_HEADER, RECEPTION_HEADER } from "../purchaser-status";
 import { buyerProductPublicationSchema } from "../product-publication-view";
 
@@ -48,17 +51,17 @@ export async function readPurchaseTransportBytes(body: ReadableStream<Uint8Array
   } finally { signal.removeEventListener("abort", cancel); cancel(); reader.releaseLock(); }
 }
 const item = z.object({ skuId: z.string().min(1).max(128), name: z.string(), unit: z.string(), unitPrice: z.number().int().nonnegative(),
-  kind: z.enum(["physical", "gift"]), maxQuantity: z.number().int().min(0).max(20), publication: buyerProductPublicationSchema.optional(),
+  kind: z.enum(["physical", "gift"]), maxQuantity: z.number().int().min(0).max(20), maxGrams: z.number().int().min(0).max(maxBeanGrams).multipleOf(100).optional(), experienceAvailable: z.boolean().optional(), publication: buyerProductPublicationSchema.optional(),
   merchandising: productCardSettingsSchema.optional().catch(undefined) }).strict();
 // deliveryMethods: only present when the management side offers methods AND this proxy asked for it (header below). Absent = shipping only.
 // reception: only present when the reception switch (H) is open AND this proxy asked for it (header below). Absent = no switch / not paused by it.
 const reception = z.object({ state: z.literal("open") }).strict().or(
   z.object({ state: z.literal("paused"), reopensAt: z.number().int().nonnegative().nullable(), message: z.string().max(80) }).strict());
 const catalog = z.object({ items: z.array(item).max(50), nextOffset: z.number().int().nonnegative().nullable(), acceptingOrders: z.boolean(),
-  deliveryMethods: z.array(z.enum(["shipping", ...RECEIVING_METHODS])).min(1).max(3).optional(), reception: reception.optional() }).strict();
+  deliveryMethods: z.array(z.enum(["shipping", ...RECEIVING_METHODS])).min(1).max(3).optional(), reception: reception.optional(), roastBatch: roastBatchSchema.nullable().optional() }).strict();
 const quotation = z.object({ items: z.array(z.object({ skuId: z.string(), name: z.string(), unit: z.string(), quantity: z.number().int().positive(),
   unitPrice: z.number().int().nonnegative(), kind: z.enum(["physical", "gift"]), publication: buyerProductPublicationSchema.optional() }).strict()).max(20),
-  shipping: z.number().int().nonnegative(), total: z.number().int().nonnegative(), acceptedQuote: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+  shipping: z.number().int().nonnegative(), roastBatch: roastBatchSchema.optional(), shippingBreakdown: tshirtShippingBreakdownSchema.optional(), total: z.number().int().nonnegative(), acceptedQuote: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 const checkoutUrl = z.string().url().refine(raw => { const url = new URL(raw); return url.protocol === "https:" && url.hostname === "checkout.stripe.com"
   && !url.username && !url.password && !url.port && /^\/[a-z]\/pay\/cs_[A-Za-z0-9_]+$/.test(url.pathname); });
 // 発送前のキャンセル受付 (CHECKOUT-FORM-SPEC-A): the shop page /shop/order-cancel relays the link's order number and token;
@@ -96,7 +99,7 @@ function publicResponse(path: string, status: number, raw: unknown) {
  * route wrappers keep the current 503; constructing this does not enable sales.
  */
 export function createPurchaseWebsiteProxy(options: { siteOrigin: string; backendOrigin: string; serverKey: string;
-  clientIdentity: (request: Request) => string; send: (request: Request) => Promise<Response>; timeoutMs?: number; now?: () => number }) {
+  clientIdentity: (request: Request) => string; send: (request: Request) => Promise<Response>; timeoutMs?: number; now?: () => number; catalogView?: "experience" }) {
   const siteOrigin = origin(options.siteOrigin), backendOrigin = origin(options.backendOrigin), secret = key(options.serverKey).toString("hex");
   if (!new URL(backendOrigin).hostname.endsWith(".workers.dev") || backendOrigin === siteOrigin || typeof options.send !== "function" || typeof options.clientIdentity !== "function") throw Error("PURCHASE_TRANSPORT_CONFIG_INVALID");
   const send = options.send, identify = options.clientIdentity, now = options.now ?? Date.now, timeout = options.timeoutMs ?? 20000;
@@ -116,8 +119,13 @@ export function createPurchaseWebsiteProxy(options: { siteOrigin: string; backen
       const client = identify(request), at = now();
       if (!/^[a-f0-9]{64}$/.test(client) || !Number.isSafeInteger(at) || at < 0) return unavailable();
       const headers = new Headers({ "content-type": "application/json", authorization: `Bearer ${secret}`, "x-misoca-site-origin": siteOrigin,
-        "x-misoca-client": client, "x-misoca-at": String(at), "x-misoca-request-id": randomUUID(), [DELIVERY_METHODS_HEADER]: "v1", [RECEPTION_HEADER]: "v1" });
-      if (url.pathname.endsWith("/catalog")) headers.set(PRODUCT_CARD_HEADER, "v1");
+        "x-misoca-client": client, "x-misoca-at": String(at), "x-misoca-request-id": randomUUID(), [DELIVERY_METHODS_HEADER]: "v1", [RECEPTION_HEADER]: "v1", [roastBatchHeader]: "v1" });
+      if (url.pathname === "/api/ec/purchase/catalog") {
+        headers.set(PRODUCT_CARD_HEADER, "v1");
+        if (options.catalogView === "experience") headers.set("x-misoca-experience-stock", "v1");
+      }
+      const campaign = url.pathname === "/api/ec/purchase/checkout" && lineShopSource(request.headers.get(lineShopHeader));
+      if (campaign) headers.set(lineShopHeader, campaign);
       const upstream = new Request(backendOrigin + url.pathname, { method: "POST", headers, body: payload, redirect: "manual", signal: controller.signal });
       // Race bounds adapters that don't implement AbortSignal correctly too.
       const response = await Promise.race([send(upstream), new Promise<never>((_, reject) => controller.signal.addEventListener("abort", () => reject(Error("OUTCOME_UNKNOWN")), { once: true }))]);
@@ -163,5 +171,6 @@ export function purchaseRuntimeRequest(request: Request, siteOrigin: string, web
   else headers.set("origin", origin(siteOrigin));
   if (path !== PURCHASE_WEBHOOK_PATH && request.headers.get(DELIVERY_METHODS_HEADER) === "v1") headers.set(DELIVERY_METHODS_HEADER, "v1");
   if (path !== PURCHASE_WEBHOOK_PATH && request.headers.get(RECEPTION_HEADER) === "v1") headers.set(RECEPTION_HEADER, "v1");
+  if (path !== PURCHASE_WEBHOOK_PATH && request.headers.get(roastBatchHeader) === "v1") headers.set(roastBatchHeader, "v1");
   return new Request(origin(path === PURCHASE_WEBHOOK_PATH ? webhookOrigin : siteOrigin) + path, { method: "POST", headers, body: request.body, duplex: "half" } as RequestInit);
 }

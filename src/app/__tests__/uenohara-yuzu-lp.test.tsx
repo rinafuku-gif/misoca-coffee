@@ -148,7 +148,7 @@ describe("ゆずインフューズドコーヒー（ドリップバッグ・焙�
     expect(first).toContain("ドリップバッグのカード（表）");
     expect(first).not.toContain(encodeURIComponent(yuzuPagePhotos.pour.src));
     expect(first).toContain("ドリップバッグのカード（裏）");
-    expect(html).toContain(`"image":"https://misoca-coffee.vercel.app${yuzuPagePhotos.cardFront.src}"`);
+    expect(html).toContain(`"image":"https://misocacoffee.com${yuzuPagePhotos.cardFront.src}"`);
   });
 
   it("文はカードの裏面と食い違わない。淹れ方はカードの言葉どおり（温度は書かない）", () => {
@@ -162,7 +162,7 @@ describe("ゆずインフューズドコーヒー（ドリップバッグ・焙�
   });
 
   it("このページ自身を正規のURLにする", () => {
-    expect(metadata.alternates?.canonical).toBe("https://misoca-coffee.vercel.app/shop/uenohara-yuzu");
+    expect(metadata.alternates?.canonical).toBe("https://misocacoffee.com/shop/uenohara-yuzu");
     expect(String(metadata.title)).toContain("ドリップバッグ");
   });
 });

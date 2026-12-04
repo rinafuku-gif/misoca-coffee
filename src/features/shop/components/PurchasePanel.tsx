@@ -7,15 +7,22 @@ import Link from "next/link";
 import { z } from "zod";
 import { PageHero } from "@/shared/ui/PageHero";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
+import { CoffeeSelection } from "@/features/roast-diagnosis/CoffeeSelection";
+import type { Country, Flavor } from "@/features/roast-diagnosis/coffee-selection";
 import { isRoastBean, preferencesForCart, type RoastLevel, type RoastPreferences } from "../roast-preferences";
 import { readRoastAttempt, readRoastDraft, saveRoastAttempt, saveRoastDraft } from "../roast-preference-session";
 import { RoastPreferenceFields } from "./RoastPreferenceFields";
 import { roastChoice, roastChoices, type RoastChoice } from "../product-merchandising";
-import { groupCatalogItems, joinCatalogWithDisplay, readBeanDisplays, type BeanDisplay } from "../bean-display";
+import { beanPageId, groupCatalogItems, joinCatalogWithDisplay, readBeanDisplays, type BeanDisplay } from "../bean-display";
 import { catalogProductSchema, catalogSchema, postPurchase as post, type Catalog } from "../purchase-catalog";
+import { lineShopSource } from "../line-shop-source";
+import { readMoreCatalogPages } from "../purchase-catalog";
 import { cartSubtotal, drawerLines, quantityAfterAdd } from "../bean-cart";
 import { BeanCard, type BeanItem } from "./BeanCard";
 import { BeanDetailModal } from "./BeanDetailModal";
+import { batchClosesText, batchDateText, batchOrderName, beanGramsSchema, isBatchedBean, roastBatchSchema } from "../roast-batch";
+import { groupTshirts, TshirtCard, TshirtDetail } from "./TshirtProducts";
+import { isTshirtSku, tshirtShippingBreakdownSchema } from "../tshirt";
 import { CartButton, CartDrawer } from "./CartDrawer";
 import { CheckoutTerms, MethodPicker, PaymentPendingBanner } from "./CheckoutParts";
 import { FreshnessStrip, NewArrivalBanner } from "./shop-catalog-parts";
@@ -31,10 +38,10 @@ import { checkoutFormWire, emptyCheckoutForm, localDeliveryAllowed, readCheckout
 import { CheckoutFormFields, fieldId } from "./CheckoutForm";
 import { isAttemptConflict, isCheckoutRefused, isFormRefused, readRestartOutcome } from "../checkout-outcome";
 import { usePageStartsAtTop } from "./use-page-top";
-import { readShopItemAdd, readShopItemKey, shopItemTarget, withoutShopItemAdd } from "../shop-item-link";
+import { readShopItemAdd, readShopItemKey, readShopShirtCode, shopItemTarget, withoutShopItemAdd } from "../shop-item-link";
 
 export { catalogSchema };
-const quotationSchema = z.object({ items: z.array(catalogProductSchema.omit({ maxQuantity: true }).extend({ quantity: z.number().int().min(1).max(20) })).max(20), total: z.number().int().nonnegative(), shipping: z.number().int().nonnegative(), acceptedQuote: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+const quotationSchema = z.object({ items: z.array(catalogProductSchema.omit({ maxQuantity: true }).extend({ quantity: z.number().int().min(1).max(20) })).max(20), total: z.number().int().nonnegative(), shipping: z.number().int().nonnegative(), roastBatch: roastBatchSchema.optional(), shippingBreakdown: tshirtShippingBreakdownSchema.optional(), acceptedQuote: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 type Quotation = z.infer<typeof quotationSchema>;
 const money = (value: number) => `¥${value.toLocaleString("ja-JP")}`;
 const button = purchaseUi.primary;
@@ -45,6 +52,24 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   const [session, setSession] = useState<PurchaseSession | null>(null);
   const [roastFilter, setRoastFilter] = useState<RoastChoice | "all">("all");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [batchClock, setBatchClock] = useState(() => Date.now());
+  const showRoastSchedule = catalog?.roastBatch !== undefined;
+  const batchClosesAt = catalog?.roastBatch?.closesAt;
+  const batchClosed = catalog?.roastBatch === null || (batchClosesAt !== undefined && batchClock >= batchClosesAt);
+  const cartHasBean = session?.cart.some(line => isBatchedBean(line.skuId)) ?? false;
+  useEffect(() => {
+    if (batchClosesAt === undefined) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function update() {
+      const now = Date.now();
+      setBatchClock(now);
+      if (batchClosesAt !== undefined && now < batchClosesAt) timer = setTimeout(update, Math.min(batchClosesAt - now, 2_147_483_647));
+    }
+    timer = setTimeout(update, 0);
+    return () => clearTimeout(timer);
+  }, [batchClosesAt]);
+  const [coffeeFlavor, setCoffeeFlavor] = useState<Flavor | "">("");
+  const [coffeeCountry, setCoffeeCountry] = useState<Country | "">("");
   const [quotation, setQuotation] = useState<Quotation | null>(null);
   const [quotedMethod, setQuotedMethod] = useState<DeliveryMethod>("shipping");
   const [busy, setBusy] = useState(true); const inFlight = useRef(false);
@@ -71,6 +96,7 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   const [displays, setDisplays] = useState<BeanDisplay[]>([]);
   const [failedImages, setFailedImages] = useState(new Set<string>());
   const [detailSku, setDetailSku] = useState<string | null>(null);
+  const [tshirtCode, setTshirtCode] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [drawerStep, setDrawerStep] = useState<"cart" | "checkout">("cart");
   const [added, setAdded] = useState<string | null>(null); const addedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -79,6 +105,11 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   const lastQuoteKey = useRef("");
   const settledChecked = useRef(false);
   usePageStartsAtTop();
+  useEffect(() => {
+    if (!showRoastSchedule || window.location.hash !== "#roast-schedule") return;
+    const frame = requestAnimationFrame(() => document.getElementById("roast-schedule")?.scrollIntoView({ block: "start", behavior: "instant" }));
+    return () => cancelAnimationFrame(frame);
+  }, [showRoastSchedule]);
   useEffect(() => {
     // Optional display data. A failure only means cards without photos; it never
     // blocks, hides or changes what the catalog sells.
@@ -95,14 +126,19 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
         if (!saved.attempt && !saved.history.length && purchaseKeyForStatus(sessionStorage)) throw new Error("OLDER_PURCHASE_PRESENT");
         const result = await post("catalog", {});
         if (!result.ok) throw new Error("CATALOG_UNAVAILABLE");
-        const loaded = catalogSchema.parse(result.body);
+        let loaded = catalogSchema.parse(result.body);
+        const search = window.location.search;
+        const linked = shopRoot && !saved.attempt && !readShopItemAdd(search) ? readShopItemKey(search) : null;
+        if (linked && beanPageId(linked) && loaded.nextOffset !== null && !loaded.items.some(item => item.skuId === linked)) {
+          loaded = await readMoreCatalogPages(loaded, linked).catch(() => loaded);
+        }
         if (live) { rememberCatalog(loaded); setSession(saved); setCatalog(loaded); setForm(readCheckoutFormDraft(sessionStorage)); setRoastDraft(preferencesForCart(readRoastDraft(sessionStorage), saved.cart)); }
       } catch (error) {
         if (live) { setFatal(true); setNotice(purchaseNotice(error, checkoutCopy.loadFailed)); }
       } finally { if (live) setBusy(false); }
     })();
     return () => { live = false; alive.current = false; };
-  }, []);
+  }, [shopRoot]);
   function save(next: PurchaseSession) { writePurchaseSession(sessionStorage, next); setSession(next); }
   function rememberCatalog(next: Catalog) {
     setCatalogLabels(previous => new Map([...previous, ...next.items.map(item => [item.skuId, `${item.name} ${item.unit}`] as const)]));
@@ -114,8 +150,10 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   const methodChoices = session && catalog ? selectableMethods(catalog.deliveryMethods, session.cart.some(line => physicalSkus.has(line.skuId))) : [];
   const method = requestedMethod(session?.deliveryMethod, methodChoices);
   const currentQuotation = quotation && quotedMethod === method ? quotation : null;
-  async function send(action: string, body: unknown) {
-    const result = await post(action, body); if (!alive.current) throw new Error("PAGE_LEFT"); return result;
+  async function send(action: string, body: unknown, campaign?: string) {
+    const result = campaign ? await post(action, body, campaign) : await post(action, body);
+    if (!alive.current) throw new Error("PAGE_LEFT");
+    return result;
   }
   async function run(action: () => Promise<void>) {
     if (inFlight.current) return; inFlight.current = true; setBusy(true); setNotice("");
@@ -135,11 +173,26 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
       if (alive.current) setNotice(`${message} 商品一覧の更新はできませんでした。「商品一覧を更新」を押してください。`);
     }
   }
-  function quantity(skuId: string, value: number): boolean {
+  function loadMoreProducts() {
+    if (!catalog || catalog.nextOffset === null || busy || catalogStale) return;
+    const offset = catalog.nextOffset;
+    void run(async () => {
+      const result = await send("catalog", { offset });
+      if (!result.ok) throw new Error("CATALOG_UNAVAILABLE");
+      const next = catalogSchema.parse(result.body);
+      rememberCatalog(next);
+      setCatalog({ ...next, items: [...catalog.items, ...next.items.filter(item => !catalog.items.some(old => old.skuId === item.skuId))] });
+    });
+  }
+  function quantity(skuId: string, value: number, grams?: number): boolean {
     if (!session || session.attempt || busy) return false;
+    if (grams !== undefined) {
+      const item = catalog?.items.find(item => item.skuId === skuId);
+      if (!beanGramsSchema.safeParse(grams).success || !isBatchedBean(skuId) || grams > (item?.maxGrams ?? 0) || batchClosed) return false;
+    }
     if (value > 0 && !session.cart.some(l => l.skuId === skuId) && session.cart.length >= 20) { setNotice("一度に選べる商品は20種類までです。先に選んだ商品の数量を0にすると外せます。"); return false; }
     try {
-      const cart = session.cart.filter(l => l.skuId !== skuId); if (value > 0) cart.push({ skuId, quantity: value });
+      const cart = session.cart.filter(l => l.skuId !== skuId); if (value > 0) cart.push({ skuId, quantity: value, ...(grams === undefined ? {} : { grams }) });
       save({ ...session, cart }); setQuotation(null); setNotice("");
       if (value === 0) {
         const pruned = roastDraft.filter(item => item.skuId !== skuId);
@@ -183,7 +236,8 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   async function checkout(attempt: PurchaseAttempt, isNewPurchase = false) {
     const current = readPurchaseSession(sessionStorage);
     save({ ...current, viewKey: attempt.purchaseKey });
-    const result = await send("checkout", checkoutRequestBody(attempt, readRoastAttempt(sessionStorage, attempt.purchaseKey)));
+    const campaign = isNewPurchase ? lineShopSource(new URLSearchParams(window.location.search).get("from_line")) : undefined;
+    const result = await send("checkout", checkoutRequestBody(attempt, readRoastAttempt(sessionStorage, attempt.purchaseKey)), campaign);
     const latest = readPurchaseSession(sessionStorage);
     // 「やり直す」 was pressed meanwhile: never open a new payment page.
     if (latest.attempt?.purchaseKey !== attempt.purchaseKey || latest.attempt.cancelRequested || cancellationIntents.current.has(attempt.purchaseKey)) return;
@@ -217,6 +271,7 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   }
   async function begin() {
     if (!session || session.attempt || !currentQuotation || catalogStale || !catalog?.acceptingOrders) return;
+    if (batchClosed && cartHasBean) return;
     setRefused(false); setFormRefused(false); conflictHandled.current = false;
     if (formProblems(method)) return;
     const purchaseKey = newPurchaseKey();
@@ -288,7 +343,7 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
     settledChecked.current = true; finishSettled();
   }, [settled, busy]);
   const selected = session?.cart.reduce((sum, l) => sum + l.quantity, 0) ?? 0;
-  const quoteKey = session && !session.attempt && session.cart.length ? `${JSON.stringify(session.cart)}|${method}` : "";
+  const quoteKey = session && !session.attempt && session.cart.length && !(batchClosed && cartHasBean) ? `${JSON.stringify(session.cart)}|${method}` : "";
   const requestQuote = useEffectEvent(() => { void run(preview); });
   useEffect(() => {
     if (!cartOpen || drawerStep !== "checkout" || !quoteKey || busy || catalogStale || currentQuotation || lastQuoteKey.current === quoteKey) return;
@@ -300,13 +355,17 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
   const coffeeRoasts = new Set(beans.filter(item => item.skuId.startsWith("bn_")).map(item => roastChoice(item.display?.roast)));
   const availableRoasts = roastChoices.filter(choice => coffeeRoasts.has(choice.key) || roastFilter === choice.key);
   const detail = beans.find(item => item.skuId === detailSku) ?? null;
+  const tshirts = groupTshirts(beans.filter(item => isTshirtSku(item.skuId)));
+  const tshirtDetail = tshirts.find(group => group.code === tshirtCode);
   const blocked = busy || Boolean(session?.attempt);
   const qtyOf = (skuId: string) => session?.cart.find(l => l.skuId === skuId)?.quantity ?? 0;
   const failImage = (skuId: string) => setFailedImages(previous => new Set(previous).add(skuId));
   /** 「カートに入れる」: true when one more was saved. */
   function addOne(item: BeanItem): boolean {
+    if (batchClosed && isBatchedBean(item.skuId)) return false;
+    const weight = session?.cart.find(line => line.skuId === item.skuId)?.grams;
     const next = quantityAfterAdd(item, qtyOf(item.skuId));
-    if (next === null || !quantity(item.skuId, next)) return false;
+    if (next === null || !(weight === undefined ? quantity(item.skuId, next) : quantity(item.skuId, 1, weight + 300))) return false;
     setAdded(item.skuId); clearTimeout(addedTimer.current); addedTimer.current = setTimeout(() => setAdded(null), 1200);
     return true;
   }
@@ -339,6 +398,22 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
     if (!catalog || !session || itemLinkHandled.current) return;
     itemLinkHandled.current = true; goToLinkedItem();
   }, [catalog, session]);
+  const [linkedShirt, setLinkedShirt] = useState<string | null>(null);
+  const shirtLinkHandled = useRef(false);
+  const goToLinkedShirt = useEffectEvent(() => {
+    if (!shopRoot || session?.attempt || cartOpen || readShopItemKey(window.location.search)) return;
+    const code = readShopShirtCode(window.location.search);
+    if (!code || !tshirts.some(shirt => shirt.code === code)) return;
+    const card = document.getElementById("product-shirt-" + code);
+    if (!card) return;
+    shirtLinkHandled.current = true;
+    setLinkedShirt(code);
+    card.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  });
+  useEffect(() => {
+    if (!catalog || !session || shirtLinkHandled.current) return;
+    goToLinkedShirt();
+  }, [catalog, session, displays]);
   const lines = catalog && session ? drawerLines(session.cart, catalog.items, catalogLabels) : [];
   function changeForm(update: (current: CheckoutFormDraft) => CheckoutFormDraft) {
     setFormRefused(false);
@@ -360,8 +435,23 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
     {!shopRoot ? <div className="px-5 pt-8 sm:px-8"><div className="mx-auto max-w-6xl"><PurchaseBrandBar /></div></div> : null}
     {!shopRoot ? banner : null}
     <PageHero title="ONLINE SHOP" subtitle="コーヒー豆とドリップバッグ" image="/images/experience/coffee-beans-close.jpg" compact={!shopRoot} />
+    {showRoastSchedule && <section id="roast-schedule" aria-label="焙煎豆の受付日程" className="mx-auto max-w-3xl scroll-mt-24 border-b border-usuzumi px-6 py-10 text-center md:px-8">
+      <h2 className="mb-3 font-serif text-2xl font-light tracking-wider text-konsumi">{catalog?.roastBatch ? batchOrderName(catalog.roastBatch.roastDate) + "のご注文受付" : "焙煎豆のご注文受付"}</h2>
+      <p className="mb-6 text-sm leading-relaxed text-haicha">締切までにいただいたご注文をまとめて焙煎し、お届けします。</p>
+      {catalog?.roastBatch && !batchClosed ? <>
+        <dl className="grid gap-3 sm:grid-cols-3">
+          <div><dt className="text-karekusa-dark">注文受付の締切</dt><dd>{batchClosesText(catalog.roastBatch.closesAt)}</dd></div>
+          <div><dt className="text-karekusa-dark">焙煎日</dt><dd>{batchDateText(catalog.roastBatch.roastDate)}</dd></div>
+          <div><dt className="text-karekusa-dark">発送予定日</dt><dd>{batchDateText(catalog.roastBatch.shipDate)}</dd></div>
+        </dl>
+        {catalog.acceptingOrders ? <div className="mt-6">
+          <p className="text-sm text-karekusa-dark">締切までにお支払い手続きへお進みください。</p>
+          <a className={`${purchaseUi.secondary} mt-3`} href="#product-group-beans">今回の豆を見る</a>
+        </div> : <p className="mt-5 text-sm text-karekusa-dark">現在は注文受付をお休みしています。</p>}
+      </> : <p>今回の受付は終了しました。次回の日程はここでお知らせします。</p>}
+    </section>}
     {shopRoot ? <NewArrivalBanner /> : null}
-    <FreshnessStrip />
+    <FreshnessStrip scheduled={catalog?.roastBatch !== undefined} />
     {shopRoot ? banner : null}
 
     {!catalog || fatal ? <div className={`${shell} py-16 md:py-24`}>
@@ -375,13 +465,27 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
           {!pending && !cartOpen ? <div className="mx-auto max-w-3xl">{noticeBlock}</div> : null}
           {!catalog.acceptingOrders ? <p className={`${purchaseUi.notice} mb-10`}>{receptionPauseNotice(catalog.reception) ?? "現在は注文を受け付けていません。金額の確認はできますが、決済へは進めません。"}</p> : null}
           {!beans.length ? <p className="py-16 text-center text-sm text-haicha">現在選べる商品はありません。</p> : <div className="space-y-24 md:space-y-32">
-            {groupCatalogItems(beans).map(group => <section key={group.key} aria-labelledby={`product-group-${group.key}`}>
+            {groupCatalogItems(beans).map(group => group.key === "tshirts" && !tshirts.length ? null : <section key={group.key} aria-labelledby={`product-group-${group.key}`}>
               <ScrollReveal>
                 <div className="text-center mb-12 md:mb-16">
                   <div aria-hidden="true" className="w-8 h-px bg-gold/40 mx-auto mb-6" />
                   <h2 id={`product-group-${group.key}`} className="font-serif text-xl md:text-2xl text-konsumi tracking-wider font-light">{group.heading}</h2>
                 </div>
               </ScrollReveal>
+              {shopRoot && group.key === "beans" ? (
+                <details className="mx-auto mb-10 max-w-3xl border-y border-usuzumi bg-tsuchikabe/45 px-4 md:px-6">
+                  <summary className="min-h-11 cursor-pointer py-3 font-medium text-karekusa-dark focus-visible:outline-2 focus-visible:outline-karekusa">
+                    好みから豆を探す
+                  </summary>
+                  <CoffeeSelection
+                    flavor={coffeeFlavor}
+                    onFlavor={setCoffeeFlavor}
+                    country={coffeeCountry}
+                    onCountry={setCoffeeCountry}
+                    shopSource={{ catalog, displays, busy, stale: catalogStale, onOpen: setDetailSku, onMore: loadMoreProducts }}
+                  />
+                </details>
+              ) : null}
               {shopRoot && group.key === "beans" && (availableRoasts.length > 1 || roastFilter !== "all") ? (
                 <div className="mb-10 flex flex-wrap justify-center gap-2" role="group" aria-label="おすすめの焙煎度で絞り込む">
                   {[{ key: "all", label: "すべての豆" } as const, ...availableRoasts].map(choice => (
@@ -410,10 +514,14 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
                 </p>
               ) : null}
               <ul className="grid gap-14 sm:grid-cols-2 md:grid-cols-3 md:gap-x-10 md:gap-y-16">
-                {group.items.map((item, i) => (
+                {group.key === "tshirts" ? tshirts.map(shirt => (
+                  <li key={shirt.code} id={"product-shirt-" + shirt.code} className={linkedShirt === shirt.code ? "outline outline-2 outline-offset-8 outline-gold-dark" : undefined}><ScrollReveal className="h-full">
+                    <TshirtCard group={shirt} onOpen={() => setTshirtCode(shirt.code)} imageFailed={failedImages} onImageError={failImage} />
+                  </ScrollReveal></li>
+                )) : group.items.map((item, i) => (
                   group.key !== "beans" || roastFilter === "all" || roastChoice(item.display?.roast) === roastFilter
                 ) && <li key={item.skuId} data-sku={item.skuId} className={linkedSku === item.skuId ? "outline outline-2 outline-offset-8 outline-gold-dark" : undefined}><ScrollReveal delay={(i % 3) * 0.1} className="h-full">
-                  <BeanCard item={item} quantity={qtyOf(item.skuId)} blocked={blocked} added={added === item.skuId}
+                  <BeanCard item={item} quantity={qtyOf(item.skuId)} blocked={blocked} batchClosed={batchClosed && isBatchedBean(item.skuId)} added={added === item.skuId}
                     imageFailed={failedImages.has(item.skuId)} onImageError={() => failImage(item.skuId)}
                     onOpen={() => setDetailSku(item.skuId)} onAdd={() => addOne(item)} />
                 </ScrollReveal></li>)}
@@ -424,19 +532,24 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
             <UnlistedCartItems lines={unlistedCartLines(session.cart, catalog.items.map(item => item.skuId), catalogLabels)} busy={busy} onRemove={skuId => quantity(skuId, 0)} />
           </div>
           <div className="mt-10 flex flex-col items-center gap-2">
-            {catalog.nextOffset !== null ? <button className={purchaseUi.secondary} disabled={busy || catalogStale} onClick={() => { void run(async () => { const result = await post("catalog", { offset: catalog.nextOffset }); if (!result.ok) throw new Error("CATALOG_UNAVAILABLE"); const next = catalogSchema.parse(result.body); rememberCatalog(next); setCatalog({ ...next, items: [...catalog.items, ...next.items.filter(i => !catalog.items.some(old => old.skuId === i.skuId))] }); }); }}>ほかの商品を表示</button> : null}
+            {catalog.nextOffset !== null ? <button className={purchaseUi.secondary} disabled={busy || catalogStale} onClick={loadMoreProducts}>ほかの商品を表示</button> : null}
             {catalogStale ? <button className={purchaseUi.link} disabled={busy} onClick={() => { void run(() => refreshCatalog("")); }}>商品一覧を更新</button> : null}
           </div>
         </div>
       </section>
 
-      <BeanDetailModal item={detail} quantity={detail ? qtyOf(detail.skuId) : 0} blocked={blocked} added={detail ? added === detail.skuId : false}
+      {tshirtDetail && <TshirtDetail
+        key={tshirtDetail.code} group={tshirtDetail} quantity={qtyOf} blocked={blocked || catalogStale || !catalog.acceptingOrders}
+        imageFailed={failedImages} onImageError={failImage} onClose={() => setTshirtCode(null)}
+        onAdd={(item) => { if (addOne(item)) setTshirtCode(null); }}
+      />}
+      <BeanDetailModal item={detail} quantity={detail ? qtyOf(detail.skuId) : 0} blocked={blocked} batchClosed={Boolean(detail && batchClosed && isBatchedBean(detail.skuId))} added={detail ? added === detail.skuId : false}
         imageFailed={detail ? failedImages.has(detail.skuId) : false} onImageError={() => { if (detail) failImage(detail.skuId); }}
         onAdd={() => { if (detail) { addOne(detail); setDetailSku(null); } }} onClose={() => setDetailSku(null)} />
       <CartButton count={selected} onOpen={() => { setDrawerStep("cart"); setCartOpen(true); }} />
-      <CartDrawer open={cartOpen} step={drawerStep} lines={lines} count={selected} subtotal={cartSubtotal(lines)} busy={busy} locked={Boolean(session.attempt)} stale={catalogStale}
+      <CartDrawer open={cartOpen} step={drawerStep} lines={lines} count={selected} subtotal={cartSubtotal(lines)} busy={busy} locked={Boolean(session.attempt)} stale={catalogStale} batchClosed={batchClosed && cartHasBean}
         images={new Map(beans.flatMap(item => item.display?.image ? [[item.skuId, item.display.image] as const] : []))} failedImages={failedImages} onImageError={failImage}
-        onChange={(skuId, value) => { quantity(skuId, value); }} onClose={() => { setCartOpen(false); setDrawerStep("cart"); }}
+        onChange={(skuId, value) => { quantity(skuId, value); }} onWeight={(skuId, grams) => { quantity(skuId, 1, grams); }} onClose={() => { setCartOpen(false); setDrawerStep("cart"); }}
         onCheckout={openCheckout} onBack={() => setDrawerStep("cart")}
         checkout={<div className="space-y-6">
           {refused ? <p role="alert" className={purchaseUi.notice}>{checkoutCopy.refused}</p> : null}
@@ -457,18 +570,27 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
           <MethodPicker methods={methodChoices} value={method} disabled={busy} unavailable={unavailableMethods} onChange={chooseMethod} />
           {currentQuotation ? <div id="purchase-quote" aria-live="polite">
             <dl className="space-y-2">
-              <div className="flex items-baseline justify-between gap-4 text-sm"><dt>{shippingFeeLabel(quotedMethod)}</dt><dd>{money(currentQuotation.shipping)}</dd></div>
+              {currentQuotation.shippingBreakdown ? <>
+                {currentQuotation.shippingBreakdown.coffee !== null && <div className="flex items-baseline justify-between gap-4 text-sm"><dt>コーヒーの送料</dt><dd>{money(currentQuotation.shippingBreakdown.coffee)}</dd></div>}
+                <div className="flex items-baseline justify-between gap-4 text-sm"><dt>Tシャツの送料</dt><dd>{money(currentQuotation.shippingBreakdown.tshirt)}</dd></div>
+              </> : <div className="flex items-baseline justify-between gap-4 text-sm"><dt>{shippingFeeLabel(quotedMethod)}</dt><dd>{money(currentQuotation.shipping)}</dd></div>}
               <div className="flex flex-wrap items-baseline justify-between gap-4 text-sm"><dt>合計</dt><dd className={purchaseUi.statusTitle}>{money(currentQuotation.total)}</dd></div>
             </dl>
+            {currentQuotation.shippingBreakdown?.coffee != null && <p className="mt-3 text-sm leading-relaxed text-haicha">
+              コーヒーとTシャツは別々にお届けします。
+            </p>}
           </div> : busy ? <p role="status" className="text-sm text-haicha">確認しています…</p> : <button type="button" className={purchaseUi.link} disabled={busy || catalogStale} onClick={() => { void run(preview); }}>{checkoutCopy.quoteRetry}</button>}
           <CheckoutFormFields form={form} method={method} errors={shownErrors} disabled={busy} onChange={changeForm} onBlur={field => setTouched(previous => new Set(previous).add(field))} />
-          <CheckoutTerms method={currentQuotation ? quotedMethod : method} />
+          {currentQuotation?.roastBatch && <p className="bg-tsuchikabe p-3 text-sm">
+            焙煎日 {batchDateText(currentQuotation.roastBatch.roastDate)} ／ {quotedMethod === "shipping" ? "発送予定日" : "受取準備予定日"} {batchDateText(currentQuotation.roastBatch.shipDate)}
+          </p>}
+          <CheckoutTerms method={currentQuotation ? quotedMethod : method} scheduled={Boolean(currentQuotation?.roastBatch)} hasRoastedBeans={cartHasBean} />
         </div>}
         checkoutFooter={<>
           {!catalog.acceptingOrders ? <p className="text-sm text-sumi">{receptionPauseNotice(catalog.reception) ?? "現在は注文を受け付けていません。"}</p> : null}
           {formRefused ? <p role="alert" className="text-sm text-sumi">{checkoutCopy.formRefused}</p> : null}
           {currentQuotation ? <p className="flex items-baseline justify-between gap-4 text-sm"><span className="text-haicha">合計</span><span className="font-serif text-xl text-konsumi">{money(currentQuotation.total)}</span></p> : null}
-          <button className={`${button} w-full`} disabled={busy || catalogStale || !currentQuotation || !catalog.acceptingOrders || Boolean(session.attempt)} onClick={() => { void run(begin); }}>{checkoutCopy.pay}</button>
+          <button className={`${button} w-full`} disabled={busy || catalogStale || !currentQuotation || !catalog.acceptingOrders || Boolean(session.attempt) || (batchClosed && cartHasBean)} onClick={() => { void run(begin); }}>{checkoutCopy.pay}</button>
         </>} />
     </> : null}
 

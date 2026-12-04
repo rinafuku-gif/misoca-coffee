@@ -37,10 +37,10 @@ const stepper = "flex h-11 w-11 items-center justify-center rounded-sm border bo
  * selection with 小計 and one button 「購入手続きへ」; step "checkout" shows the
  * purchase section (`checkout` / `checkoutFooter`, rendered by PurchasePanel)
  * in the same panel. Changing step starts the panel at its top. */
-export function CartDrawer({ open, step = "cart", lines, count, subtotal, busy, locked, stale, images, failedImages, onImageError, onChange, onClose, onCheckout, onBack, checkout, checkoutFooter }: {
-  open: boolean; step?: "cart" | "checkout"; lines: readonly DrawerLine[]; count: number; subtotal: number; busy: boolean; locked: boolean; stale: boolean;
+export function CartDrawer({ open, step = "cart", lines, count, subtotal, busy, locked, stale, batchClosed = false, images, failedImages, onImageError, onChange, onWeight, onClose, onCheckout, onBack, checkout, checkoutFooter }: {
+  open: boolean; step?: "cart" | "checkout"; lines: readonly DrawerLine[]; count: number; subtotal: number; busy: boolean; locked: boolean; stale: boolean; batchClosed?: boolean;
   images: ReadonlyMap<string, string>; failedImages: ReadonlySet<string>; onImageError(skuId: string): void;
-  onChange(skuId: string, quantity: number): void; onClose(): void; onCheckout(): void; onBack?(): void;
+  onChange(skuId: string, quantity: number): void; onWeight?(skuId: string, grams: number): void; onClose(): void; onCheckout(): void; onBack?(): void;
   checkout?: ReactNode; checkoutFooter?: ReactNode;
 }) {
   const panel = useDialog<HTMLDivElement>(open, onClose);
@@ -60,6 +60,7 @@ export function CartDrawer({ open, step = "cart", lines, count, subtotal, busy, 
           <button type="button" data-autofocus onClick={onClose} aria-label="閉じる" className="flex h-11 w-11 items-center justify-center rounded-sm text-haicha transition-colors hover:bg-tsuchikabe hover:text-konsumi focus-visible:outline-2 focus-visible:outline-karekusa"><CloseIcon /></button>
         </div>
         <div key={inCheckout ? "checkout" : "cart"} className="flex-1 overflow-y-auto p-6">
+          {batchClosed && <p role="status" className={`${purchaseUi.notice} mb-5`}>カートに入っている焙煎豆の受付は終了しました。</p>}
           {inCheckout ? checkout : !lines.length ? <div className="py-16 text-center">
             <CartIcon className="mx-auto mb-4 h-12 w-12 text-usuzumi" strokeWidth={1.5} />
             <p className="text-sm text-haicha">カートは空です</p>
@@ -68,6 +69,8 @@ export function CartDrawer({ open, step = "cart", lines, count, subtotal, busy, 
             {lines.map(line => {
               const image = images.get(line.skuId) ?? "";
               const atMax = !line.item || line.quantity >= line.item.maxQuantity;
+              const maxGrams = line.item?.maxGrams;
+              const weight = line.grams ?? line.quantity * 300;
               return <li key={line.skuId} className="flex gap-4 border-b border-usuzumi/30 pb-5">
                 <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-sm">
                   <ProductPhoto image={image} alt="" failed={failedImages.has(line.skuId)} onError={() => onImageError(line.skuId)} sizes="80px" variant="thumb" />
@@ -76,11 +79,15 @@ export function CartDrawer({ open, step = "cart", lines, count, subtotal, busy, 
                   <p className="font-serif text-sm leading-relaxed tracking-wide text-konsumi break-words">{line.item ? line.item.name : line.label}</p>
                   {line.item ? <p className="text-xs text-haicha">{yen(line.item.unitPrice)} / {line.item.unit}</p> : <p className="text-xs leading-relaxed text-haicha">一覧に表示されていない選択</p>}
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                    <div className="flex items-center gap-1.5">
+                    {(maxGrams !== undefined || line.grams !== undefined) && onWeight ? <div className="flex items-center gap-1.5">
+                      <button type="button" className={stepper} disabled={disabled || maxGrams === undefined || weight <= 300} aria-label={`${line.item?.name}を100g減らす`} onClick={() => onWeight(line.skuId, weight - 100)}>−</button>
+                      <span className="min-w-12 text-center text-sm font-medium text-konsumi">{weight}g</span>
+                      <button type="button" className={stepper} disabled={disabled || weight + 100 > (maxGrams ?? 0)} aria-label={`${line.item?.name}を100g増やす`} onClick={() => onWeight(line.skuId, weight + 100)}>+</button>
+                    </div> : <div className="flex items-center gap-1.5">
                       <button type="button" className={stepper} disabled={disabled} aria-label={`${line.label}の数量を1つ減らす`} onClick={() => onChange(line.skuId, line.quantity - 1)}>−</button>
                       <span className="w-8 text-center text-sm font-medium text-konsumi" aria-label={`${line.label}の数量`}>{line.quantity}</span>
                       <button type="button" className={stepper} disabled={disabled || atMax} aria-label={`${line.label}の数量を1つ増やす`} onClick={() => onChange(line.skuId, line.quantity + 1)}>+</button>
-                    </div>
+                    </div>}
                     <button type="button" className={purchaseUi.link} disabled={disabled} aria-label={`${line.label}を選択から外す`} onClick={() => onChange(line.skuId, 0)}>選択から外す</button>
                   </div>
                 </div>
@@ -91,7 +98,7 @@ export function CartDrawer({ open, step = "cart", lines, count, subtotal, busy, 
         {inCheckout ? <div className="space-y-3 border-t border-usuzumi/30 bg-tsuchikabe/50 p-6">{checkoutFooter}</div>
           : lines.length ? <div className="space-y-4 border-t border-usuzumi/30 bg-tsuchikabe/50 p-6">
           <div className="flex items-baseline justify-between gap-4 text-sm"><span className="text-haicha">小計</span><span className="font-serif text-xl text-konsumi">{yen(subtotal)}</span></div>
-          <button type="button" className={`${purchaseUi.primary} w-full`} disabled={disabled || stale || !count} onClick={onCheckout}>{checkoutCopy.toCheckout}</button>
+          <button type="button" className={`${purchaseUi.primary} w-full`} disabled={disabled || stale || batchClosed || !count} onClick={onCheckout}>{checkoutCopy.toCheckout}</button>
         </div> : null}
       </motion.div>
     </div> : null}

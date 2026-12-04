@@ -81,3 +81,9 @@ export function shopItemTarget(ref: ShopItemRef | null, items: readonly { skuId:
   if (Object.hasOwn(shopItemLinks, ref)) return { group: shopItemLinks[ref as ShopItemKey].group };
   return ref.startsWith("bn_") ? { group: "beans" } : null;
 }
+
+/** Public link to a design with several sizes. It only locates the card. */
+export function readShopShirtCode(search: string) {
+  const code = new URLSearchParams(search).get("shirt");
+  return code && code.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(code) ? code : null;
+}

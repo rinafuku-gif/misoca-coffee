@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/shared/ui/PageHero";
 import { serviceMetadata } from "@/shared/seo/service-metadata";
-import { receivingLegalNotice } from "@/features/shop/receiving-method";
+import { receivingLegalNotice, shippingFeeNotation, tshirtShippingNotice } from "@/features/shop/receiving-method";
 import { PickupGuideText } from "@/features/shop/components/PickupGuideText";
 
 export const metadata: Metadata = serviceMetadata("/tokushoho", {
@@ -24,9 +24,11 @@ export default function TokushohoPage() {
                 ["電話番号", "ご請求いただければ、遅滞なく開示いたします"],
                 ["販売価格", "各商品ページに記載"],
                 [receivingLegalNotice.methodsTerm, receivingLegalNotice.methods],
-                ["送料", `全国一律 ¥370（¥5,000以上で送料無料）。${receivingLegalNotice.fee}`],
+                ["コーヒーの送料", `${shippingFeeNotation}。${receivingLegalNotice.fee}`],
+                ["Tシャツの送料", tshirtShippingNotice],
                 ["お支払い方法", "クレジットカード（Stripe）"],
                 ["商品の引き渡し時期", `ご注文をいただいてから焙煎するため、注文確定後7日以内に発送します。${receivingLegalNotice.handover}`],
+                ["焙煎・発送の日程がある商品", "焙煎・発送の日程のある商品は、表示した発送予定日または受取準備予定日を基準にお渡しします。"],
                 [receivingLegalNotice.placeTerm, receivingLegalNotice.place],
                 ["返品・交換", "商品到着後7日以内にご連絡ください（店頭受け取りは、お受け取り後7日以内）"],
               ].map(([dt, dd]) => (

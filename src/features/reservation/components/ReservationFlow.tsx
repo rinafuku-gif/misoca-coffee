@@ -105,6 +105,7 @@ export function ReservationFlow() {
     setSubmitError(null);
 
     const isOnsite = selectedSlot.experienceType === "出張焙煎体験";
+    const source = new URLSearchParams(window.location.search).get("from_line");
 
     const payload: Record<string, unknown> = {
       eventId: selectedSlot.eventId,
@@ -122,6 +123,7 @@ export function ReservationFlow() {
       favoriteCoffee: formValues.favoriteCoffee,
       numberOfGuests: Number(formValues.numberOfGuests),
       coffeeDrinkingFrequency: formValues.coffeeDrinkingFrequency,
+      ...(source ? { lineCampaign: source } : {}),
     };
 
     if (isOnsite && formValues.location) {

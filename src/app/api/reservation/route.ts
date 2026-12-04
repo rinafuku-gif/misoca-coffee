@@ -1,11 +1,13 @@
-import { NextRequest, NextResponse } from "next/server";
-import { isSlotAvailable, bookSlot, getSlotDateTime, getGroupRemainingCapacity } from "@/features/reservation/google-calendar";
+import { after, NextRequest, NextResponse } from "next/server";
+import { isSlotAvailable, bookSlot, getSlotDateTime, getGroupRemainingCapacity, IntakeStopped, ReservationSlotConflict } from "@/features/reservation/google-calendar";
 import {
   sendReservationConfirmation,
   sendReservationNotification,
 } from "@/shared/email/mail";
 import { saveReservation } from "@/features/reservation/notion";
 import { sanitizeString, isValidEmail } from "@/shared/validation";
+import { getStripe } from "@/shared/payments/stripe";
+import { recordConfirmedLineBooking, reservationLineReportingEnabled } from "@/features/reservation/record-line-booking";
 
 interface ReservationRequest {
   eventId: string;
@@ -98,13 +100,42 @@ export async function POST(request: NextRequest) {
   }
 
   const eventId = sanitizeString(body["eventId"]);
-  const isGroupExperience = sanitizeString(body["experienceType"]) === "グループ焙煎体験";
+  const experienceType = sanitizeString(body["experienceType"]);
+  const isGroupExperience = experienceType === "グループ焙煎体験";
+
+  // Only a payment confirmed by Stripe can finish after the slot stops
+  // accepting new customers. An arbitrary payment ID supplied by a browser
+  // is not evidence. This read runs only for a stopped slot.
+  let verification: ReturnType<typeof verifyPayment> | undefined;
+  async function verifyPayment() {
+    const id = body.stripeCheckoutSessionId;
+    if (typeof id !== "string" || !/^cs_(?:live|test)_[A-Za-z0-9]{8,160}$/.test(id)) return null;
+    const payment = await getStripe().checkout.sessions.retrieve(id);
+    const metadata = payment.metadata;
+    if (payment.mode !== "payment" || payment.payment_status !== "paid"
+        || typeof payment.payment_intent !== "string" || payment.payment_intent !== body.paymentIntentId
+        || !metadata || metadata.eventId !== eventId || metadata.experienceType !== experienceType
+        || metadata.email !== email || metadata.cancellationToken !== body.cancellationToken
+        || Number(metadata.numberOfGuests) !== numberOfGuests) return null;
+    return { id, payment, metadata };
+  }
+  async function allowStopped(stoppedAt: number) {
+    const verified = await (verification ??= verifyPayment());
+    if (!verified) return false;
+    const latest = (verified.payment.created + 1) * 1000;
+    const value = verified.metadata.reservationStartedAt;
+    const started = value ? Number(value) : latest - 1;
+    return Number.isSafeInteger(started) && started > 0 && started <= latest && started < stoppedAt;
+  }
 
   // 二重予約防止: イベントがまだ予約可能か確認
   let available: boolean;
   try {
-    available = await isSlotAvailable(eventId);
-  } catch {
+    available = await isSlotAvailable(eventId, { type: experienceType, allowStopped });
+  } catch (error) {
+    if (error instanceof IntakeStopped) {
+      return NextResponse.json({ error: "この枠は受付を停止しました。" }, { status: 410 });
+    }
     return NextResponse.json(
       { error: "空き確認に失敗しました。しばらくしてから再度お試しください" },
       { status: 503 }
@@ -153,7 +184,6 @@ export async function POST(request: NextRequest) {
       ? sanitizeString(body["paymentIntentId"])
       : undefined;
 
-  const experienceType = sanitizeString(body["experienceType"]);
   const isOnsite = experienceType === "出張焙煎体験";
   const location = isOnsite
     ? sanitizeString(body["location"])
@@ -187,12 +217,29 @@ export async function POST(request: NextRequest) {
       location,
       transportFee,
       transportDistance,
-    });
-  } catch {
+    }, allowStopped);
+  } catch (error) {
+    if (error instanceof IntakeStopped) {
+      return NextResponse.json({ error: "この枠は受付を停止しました。" }, { status: 410 });
+    }
+    if (error instanceof ReservationSlotConflict) {
+      return NextResponse.json({ error: "予約枠の状況が変わりました。決済が済んでいる場合はお問い合わせください。" }, { status: 422 });
+    }
     return NextResponse.json(
       { error: "予約処理に失敗しました。しばらくしてから再度お試しください" },
       { status: 500 }
     );
+  }
+
+  if (body.reportLineBooking === true && reservationLineReportingEnabled()) {
+    after(async () => {
+      try {
+        const verified = await (verification ??= verifyPayment());
+        if (verified?.payment.livemode) await recordConfirmedLineBooking(verified.metadata.lineCampaign, verified.id);
+      } catch {
+        console.warn("[reservation] LINEの予約集計のための支払い確認ができませんでした。");
+      }
+    });
   }
 
   // イベント日時を取得（メール・Notion用）

@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 
 interface Props {
+  stripeCheckoutSessionId: string;
+  reportLineBooking: boolean;
   eventId: string;
   experienceType: string;
   email: string;
@@ -41,6 +43,8 @@ export function ReservationCompleteClient(props: Props) {
     const confirmReservation = async () => {
       try {
         const payload = {
+          stripeCheckoutSessionId: props.stripeCheckoutSessionId,
+          reportLineBooking: props.reportLineBooking,
           eventId: props.eventId,
           experienceType: props.experienceType,
           email: props.email,

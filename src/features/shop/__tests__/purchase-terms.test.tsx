@@ -34,9 +34,11 @@ describe("購入の前に見せるお届けと返品の条件", () => {
       ["電話番号", "ご請求いただければ、遅滞なく開示いたします"],
       ["販売価格", "各商品ページに記載"],
       ["受け取り方法", "配送のほか、上野原市内お届け・店頭受け取りは、購入画面で選べるときにご利用いただけます"],
-      ["送料", "全国一律 ¥370（¥5,000以上で送料無料）。上野原市内お届け・店頭受け取りは無料"],
+      ["コーヒーの送料", "全国一律 ¥370（Tシャツを含む商品小計 ¥5,000以上で送料無料）。上野原市内お届け・店頭受け取りは無料"],
+      ["Tシャツの送料", "Tシャツはクリックポストで別送します。Tシャツを含む商品小計 ¥5,000以上で送料無料です。送料無料の条件に満たない場合、Tシャツの送料は全国一律 1枚につき ¥370です。"],
       ["お支払い方法", "クレジットカード（Stripe）"],
       ["商品の引き渡し時期", "ご注文をいただいてから焙煎するため、注文確定後7日以内に発送します。上野原市内お届けは7日以内にポストへお届けします。店頭受け取りは7日以内にご用意し、メールでお知らせしたあとの営業日にお渡しします"],
+      ["焙煎・発送の日程がある商品", "焙煎・発送の日程のある商品は、表示した発送予定日または受取準備予定日を基準にお渡しします。"],
       ["店頭受け取りの場所", "見晴亭（〒409-0113 山梨県上野原市新田1053-3）。毎週水曜 8:00〜9:30／10:30〜16:00。営業日の最新情報は Instagram でご確認ください"],
       ["返品・交換", "商品到着後7日以内にご連絡ください（店頭受け取りは、お受け取り後7日以内）"],
     ]);
@@ -91,7 +93,7 @@ describe("購入の前に見せるお届けと返品の条件", () => {
     expect(showsShippingWindow({ payment: "waiting", physical: "awaiting_preparation" })).toBe(false);
     expect(showsShippingWindow({ payment: "confirmed", physical: "replacement_preparing" })).toBe(false);
     const status = read("src/features/shop/components/PurchaserStatusPanel.tsx");
-    expect(status).toContain("{physical.text}</dd>{showsShippingWindow(status) ? <dd");
+    expect(status).toContain("{physical.text}</dd>{(!status.roastBatch && showsShippingWindow(status)) ? <dd");
     expect(status.match(/purchaseConditions\.shipping/g)).toHaveLength(1);
     expect(status.match(/showsShippingWindow\(/g)).toHaveLength(1);
     expect(status).not.toContain("7日以内");

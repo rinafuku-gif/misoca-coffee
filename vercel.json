@@ -3,5 +3,6 @@
     "deploymentEnabled": {
       "main": true
     }
-  }
+  },
+  "buildCommand": "node fix-vercel-google-font.mjs && npm run build -- --webpack"
 }

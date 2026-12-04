@@ -10,6 +10,7 @@ import {ProductSchema,canPurchaseCatalogProduct,catalogPriceLabel,type Product} 
 import { SHOP_PAUSED } from "@/features/shop/policy";
 import { useLegacyCart } from "@/features/shop/use-legacy-cart";
 import { WhyOnline } from "@/features/shop/components/WhyOnline";
+import { shippingFeeNotation, tshirtShippingNotice } from "@/features/shop/receiving-method";
 import { FreshnessStrip, NewArrivalBanner, ProductPhoto } from "@/features/shop/components/shop-catalog-parts";
 const FREE_SHIPPING_THRESHOLD = 5000;
 const SHIPPING_COST = 370;
@@ -573,9 +574,9 @@ export default function ShopCatalog() {
                 </h3>
                 <div className="w-8 h-px bg-gold/30 mx-auto mb-6" />
                 <p className="text-sm text-haicha leading-[2.2] tracking-wide">
-                  全国一律 ¥370
+                  コーヒーは{shippingFeeNotation}。
                   <br />
-                  ¥5,000以上で送料無料
+                  {tshirtShippingNotice}
                 </p>
               </div>
             </ScrollReveal>

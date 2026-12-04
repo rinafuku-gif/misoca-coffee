@@ -5,6 +5,7 @@ import Image from "next/image";
 import { PageHero } from "@/shared/ui/PageHero";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 import { ExperienceClientSections } from "./ExperienceClientSections";
+import { RoastDiagnosis } from "./RoastDiagnosis";
 import content from "@content/pages/experience.json";
 
 export const metadata: Metadata = serviceMetadata("/experience", content.seo, content.hero.image);
@@ -145,6 +146,11 @@ export default function ExperiencePage() {
             <p className="text-center text-haicha text-sm mb-2">
               {flow.subheading}
             </p>
+            <div className="mb-4 text-center">
+              <a href="#roast-diagnosis" className="inline-flex min-h-11 items-center text-sm font-medium text-karekusa underline underline-offset-4 hover:text-karekusa-dark">
+                焙煎の好み診断へ
+              </a>
+            </div>
             <div className="w-16 h-px bg-gold mx-auto mb-16 md:mb-20" />
           </ScrollReveal>
 
@@ -190,6 +196,8 @@ export default function ExperiencePage() {
           </div>
         </div>
       </section>
+
+      <RoastDiagnosis />
 
       {/* ─── 5. Photo Gallery ─── */}
       <section className="py-24 md:py-32 overflow-hidden">

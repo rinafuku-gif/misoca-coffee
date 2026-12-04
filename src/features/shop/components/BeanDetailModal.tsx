@@ -10,8 +10,8 @@ import { useDialog } from "./use-dialog";
 
 /** Product detail (ShopCatalog's modal). Text comes only from the Notion
  * display row, or from the approved publication when the catalog carries one. */
-export function BeanDetailModal({ item, quantity, blocked, added, imageFailed, onImageError, onAdd, onClose }: {
-  item: BeanItem | null; quantity: number; blocked: boolean; added: boolean; imageFailed: boolean;
+export function BeanDetailModal({ item, quantity, blocked, added, batchClosed = false, imageFailed, onImageError, onAdd, onClose }: {
+  item: BeanItem | null; quantity: number; blocked: boolean; added: boolean; batchClosed?: boolean; imageFailed: boolean;
   onImageError(): void; onAdd(): void; onClose(): void;
 }) {
   const panel = useDialog<HTMLDivElement>(item !== null, onClose);
@@ -46,7 +46,7 @@ export function BeanDetailModal({ item, quantity, blocked, added, imageFailed, o
               {yen(item.unitPrice)}
               <span className="text-sm text-haicha ml-2">/ {item.unit}</span>
             </p>
-            <AddToCartButton item={item} quantity={quantity} blocked={blocked} added={added} onAdd={onAdd} large />
+            <AddToCartButton item={item} quantity={quantity} blocked={blocked} added={added} batchClosed={batchClosed} onAdd={onAdd} large />
           </div>
           {quantity > 0 ? <p className="mt-4 text-sm tracking-wide text-karekusa">{quantity}点を選択中</p> : null}
         </div>

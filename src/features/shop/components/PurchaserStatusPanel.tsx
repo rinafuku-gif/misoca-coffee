@@ -4,6 +4,7 @@ import { PurchaseBrandBar, purchaseUi } from "./PurchaseBrand";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { giftCopy, paymentCopy, purchaserStatusSchema, type BuyerStatus } from "../purchaser-status";
+import { batchDateText } from "../roast-batch";
 import { physicalStatusView, shippingFeeLabel, showsShippingWindow } from "../receiving-method";
 import { purchaseKeyForStatus, reconcilePurchasedCart, applyCheckoutCancellation, readPurchaseSession } from "../purchase-session";
 import { PurchaseLegalLinks, purchaseConditions } from "./PurchaseTerms";
@@ -31,7 +32,7 @@ async function readLatestStatus(signal: AbortSignal): Promise<StatusRead> {
  * before; with it, the wording follows the receiving method. */
 export function PhysicalStatus({ status }: { status: BuyerStatus }) {
   const physical = physicalStatusView(status);
-  return <div><dt className="font-semibold">{physical.heading}</dt><dd className="mt-1 leading-relaxed">{physical.text}</dd>{showsShippingWindow(status) ? <dd className="mt-1 text-sm leading-relaxed text-karekusa">{purchaseConditions.shipping}</dd> : null}{physical.place ? <dd className="mt-1 text-sm leading-relaxed text-karekusa"><PickupGuideText text={physical.place} /></dd> : null}</div>;
+  return <div><dt className="font-semibold">{physical.heading}</dt><dd className="mt-1 leading-relaxed">{physical.text}</dd>{(!status.roastBatch && showsShippingWindow(status)) ? <dd className="mt-1 text-sm leading-relaxed text-karekusa">{purchaseConditions.shipping}</dd> : null}{physical.place ? <dd className="mt-1 text-sm leading-relaxed text-karekusa"><PickupGuideText text={physical.place} /></dd> : null}</div>;
 }
 export function PurchaserStatusPanel() {
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -89,6 +90,9 @@ export function PurchaserStatusPanel() {
       </section>
       {data ? <section aria-label="ご注文の内容" className="mt-10 border-t border-usuzumi pt-8">
         <p className="text-sm text-haicha">{statusCopy.orderNumber}：<span className="break-all text-sumi">{data.orderReference}</span></p>
+        {data.roastBatch && <p className="mt-4 text-sm text-karekusa-dark">
+          焙煎日 {batchDateText(data.roastBatch.roastDate)} ／ {data.receiving ? "受取準備予定日" : "発送予定日"} {batchDateText(data.roastBatch.shipDate)}
+        </p>}
         <ul className="mt-4 divide-y divide-usuzumi/60">{data.items.map((item, i) => <li key={i} className="flex items-baseline justify-between gap-4 py-3 text-sm">
           <span className="min-w-0 break-words">{item.name} <span className="text-haicha">{item.unit} × {item.quantity}</span></span><span className="shrink-0">{yen(item.unitPrice * item.quantity)}</span>
         </li>)}</ul>

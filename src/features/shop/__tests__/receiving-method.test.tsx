@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   DELIVERY_METHODS, catalogDeliveryMethodsSchema, checkoutRequestBody, deliveryMethodsSchema, physicalStatusView, pickupInstagramHref, pickupPlace, pickupPlaceGuide, quoteRequestBody, receivingCopy,
-  receivingLegalNotice, receivingTerms, requestedMethod, selectableMethods, shippingFeeLabel, shippingFeeNotation, showsShippingWindow, type DeliveryMethod,
+  receivingLegalNotice, receivingTerms, requestedMethod, selectableMethods, freeShippingText, shippingFeeLabel, shippingFeeNotation, tshirtShippingFeeNotation, showsShippingWindow, type DeliveryMethod,
 } from "../receiving-method";
 import { PurchaseConditions, PurchaseLegalLinks, ReceivingMethodChoice, purchaseConditions } from "../components/PurchaseTerms";
 import { catalogSchema } from "../components/PurchasePanel";
@@ -48,7 +48,7 @@ describe("受け取り方法を選ぶ欄が出る条件", () => {
     expect(requestedMethod("local_delivery", ["shipping", "store_pickup"])).toBe("shipping");
     expect(requestedMethod("store_pickup", [])).toBe("shipping");
   });
-  it("購入画面は、配られた一覧と、発送する商品の有無からだけ決める（開け閉めの固定値を持たない）", () => {
+  it("購入画面は、配られた一覧とカートから受取方法を決める", () => {
     expect(panel).toContain("selectableMethods(catalog.deliveryMethods, session.cart.some(line => physicalSkus.has(line.skuId)))");
     expect(panel).toContain('if (item.kind === "physical") skus.add(item.skuId); else skus.delete(item.skuId);');
     expect(panel).toContain("const method = requestedMethod(session?.deliveryMethod, methodChoices);");
@@ -138,7 +138,7 @@ describe("購入画面が商品一覧の応答を読むとき（ブラウザ側�
   it("この読み方は、購入画面の商品一覧の検査の中の deliveryMethods だけに使う", () => {
     // 商品一覧の形は1か所（purchase-catalog.ts）にあり、購入画面とトップページが同じものを使う。
     const catalogSource = read("src/features/shop/purchase-catalog.ts");
-    expect(catalogSource).toContain("acceptingOrders: z.boolean(), deliveryMethods: catalogDeliveryMethodsSchema, reception: catalogReceptionSchema }).strict();");
+    expect(catalogSource).toContain("acceptingOrders: z.boolean(), deliveryMethods: catalogDeliveryMethodsSchema, reception: catalogReceptionSchema, roastBatch: roastBatchSchema.nullable().optional() }).strict();");
     expect(catalogSource.match(/catalogDeliveryMethodsSchema/g)).toHaveLength(2);
     expect(panel).not.toContain("catalogDeliveryMethodsSchema");
     expect(panel).toContain('import { catalogProductSchema, catalogSchema, postPurchase as post, type Catalog } from "../purchase-catalog";');
@@ -182,7 +182,7 @@ describe("方法ごとの依頼の本文", () => {
   });
   it("購入画面の2つの依頼は、この2つの関数だけで本文を作る", () => {
     expect(panel).toContain('const result = await send("quote", quoteRequestBody(session.cart, method));');
-    expect(panel).toContain('const result = await send("checkout", checkoutRequestBody(attempt, readRoastAttempt(sessionStorage, attempt.purchaseKey)));');
+    expect(panel).toContain('const result = await send("checkout", checkoutRequestBody(attempt, readRoastAttempt(sessionStorage, attempt.purchaseKey)), campaign);');
     expect(panel.match(/send\("(quote|checkout)"/g)).toHaveLength(2);
     expect(panel).toContain('acceptedQuote: currentQuotation.acceptedQuote, ...(method === "shipping" ? {} : { deliveryMethod: method }), form: checkoutFormWire(form, method) };');
     // 商品一覧・状況の本文は今までと同じ。
@@ -278,11 +278,17 @@ describe("送料と合計は応答の値だけ", () => {
     expect(shippingFeeLabel("store_pickup")).toBe("送料（店頭受け取り）");
     expect(shippingFeeLabel("local_delivery")).toBe("送料（上野原市内お届け）");
   });
-  it("方法ごとの送料の数字を持たない。金額の文字は、特商法の表記と同じ書き方の1か所だけ", () => {
+  it("表示用のコーヒー送料とTシャツ送料は、特商法の表記と同じ文面を使う", () => {
     const source = read("src/features/shop/receiving-method.ts");
     const amounts = source.split("\n").filter(line => /[¥￥]|\d\s*円|\b370\b|5,?000/.test(line));
-    expect(amounts).toEqual([`export const shippingFeeNotation = "${shippingFeeNotation}";`]);
-    expect(read("src/app/tokushoho/page.tsx")).toContain(shippingFeeNotation);
+    expect(amounts).toEqual([
+      `export const freeShippingText = "${freeShippingText}";`,
+      'export const shippingFeeNotation = `全国一律 ¥370（${freeShippingText}）`;', 
+      `export const tshirtShippingFeeNotation = "${tshirtShippingFeeNotation}";`,
+    ]);
+    const legal = renderToStaticMarkup(<TokushohoPage />);
+    expect(legal).toContain(shippingFeeNotation);
+    expect(legal).toContain(tshirtShippingFeeNotation);
     expect(receivingCopy.methods.shipping.description).toContain(shippingFeeNotation);
   });
 });
@@ -294,7 +300,7 @@ describe("受け取り方法を選ぶ欄の見た目と操作", () => {
     expect(html).toContain("<legend");
     expect(html).toContain(">受け取り方法</legend>");
     expect(html).toContain("配送（全国）");
-    expect(html).toContain("送料は全国一律 ¥370（¥5,000以上で送料無料）。郵便でポストに届きます。");
+    expect(html).toContain("コーヒーの送料は全国一律 ¥370（Tシャツを含む商品小計 ¥5,000以上で送料無料）。郵便でポストに届きます。");
     expect(html).toContain("上野原市内へお届け");
     expect(html).toContain("送料無料。上野原市内にお住まいの方限定で、当店が直接ポストへお届けします。");
     expect(html).toContain("店頭で受け取る");
@@ -362,7 +368,7 @@ describe("条件の欄は、選んだ方法に合わせる", () => {
     expect(html).not.toMatch(/[¥￥]|\d+\s*円/);
   });
   it("購入画面は、表示している見積もりを取った方法で条件を出す", () => {
-    expect(panel).toContain("<CheckoutTerms method={currentQuotation ? quotedMethod : method} />");
+    expect(panel).toContain("<CheckoutTerms method={currentQuotation ? quotedMethod : method} scheduled={Boolean(currentQuotation?.roastBatch)} hasRoastedBeans={cartHasBean} />");
   });
 });
 
@@ -425,8 +431,9 @@ describe("注文の状況の画面は、応答の receiving に合わせる", ()
 
 describe("利用規約 第3条と特定商取引法の表記", () => {
   const terms = renderToStaticMarkup(<TermsPage />);
+  const scheduledTerms = "焙煎・発送の日程を注文時にご案内している商品は、その日程に合わせて焙煎し、表示した発送予定日または受取準備予定日を基準にお渡しします。";
   const article3 = [.../第3条（オンラインショップについて）<\/h3><ul>(.*?)<\/ul>/.exec(terms)?.[1].matchAll(/<li>(.*?)<\/li>/g) ?? []].map(match => match[1]);
-  it("第3条は、既存の3つの文を1文字も変えず、その後ろに4つの文を足す", () => {
+  it("第3条は、既存の3つの文に受け取りと焙煎日程の条件を足す", () => {
     expect(article3).toEqual([
       "商品は注文確定後に焙煎し、7日以内に発送いたします。",
       "商品の性質上、お客様都合による返品・交換はお受けできません。",
@@ -436,14 +443,15 @@ describe("利用規約 第3条と特定商取引法の表記", () => {
       "店頭受け取りは、注文確定後に焙煎し、7日以内にご用意してメールでお知らせします。お知らせのあと、コーヒースタンドの営業日に見晴亭でお受け取りください。",
       "店頭受け取りの商品は、お知らせから2回目の営業日までにお受け取りください。難しい場合は、メールでご相談ください。",
       "店頭受け取りの商品に不備があった場合は、お受け取り後7日以内にご連絡ください。",
+      scheduledTerms,
     ]);
     const source = read("src/app/terms/page.tsx");
     for (const sentence of article3.slice(0, 3)) expect(source).toContain(`<li>${sentence}</li>`);
     expect(article3.slice(0, 3)).toEqual([purchaseConditions.shipping, purchaseConditions.customerReturn, purchaseConditions.defect]);
   });
-  it("規約のほかの条は変えていない（第3条に足した4行を除くと、変える前と同じ）", () => {
+  it("規約のほかの条は変えていない（第3条に足した行を除くと、変える前と同じ）", () => {
     // 変える前（layer3）の利用規約の表示の sha256。logs/layer4-baseline-render.json に控えてある。
-    const added = Object.values(receivingTerms).map(sentence => `<li>${sentence}</li>`).join("");
+    const added = [...Object.values(receivingTerms), scheduledTerms].map(sentence => `<li>${sentence}</li>`).join("");
     expect(terms).toContain(added);
     expect(sha256(terms.replace(added, ""))).toBe("189eb07e8f7a960b71581d44f6e64d1bf781ea613b3718d03a56bb7b84a3995e");
   });
@@ -464,7 +472,7 @@ describe("利用規約 第3条と特定商取引法の表記", () => {
   });
   it("特商法の表記は、既存の送料と引き渡し時期の文を残し、その後ろに続ける", () => {
     const source = read("src/app/tokushoho/page.tsx");
-    expect(source).toContain('["送料", `全国一律 ¥370（¥5,000以上で送料無料）。${receivingLegalNotice.fee}`],');
+    expect(source).toContain('["コーヒーの送料", `${shippingFeeNotation}。${receivingLegalNotice.fee}`],');
     expect(source).toContain('["商品の引き渡し時期", `ご注文をいただいてから焙煎するため、注文確定後7日以内に発送します。${receivingLegalNotice.handover}`],');
   });
 });

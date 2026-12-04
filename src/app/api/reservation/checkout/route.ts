@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getStripe } from "@/shared/payments/stripe";
+import { reservationLineCampaign } from "@/features/reservation/line-attribution";
 import { isSlotAvailable, getGroupRemainingCapacity } from "@/features/reservation/google-calendar";
 import { calculatePrice, isValidExperienceType, isFreeArea, calculateTransportFee } from "@/features/reservation/pricing";
 import { sanitizeString, isValidEmail } from "@/shared/validation";
@@ -166,9 +167,10 @@ export async function POST(request: NextRequest) {
   const isGroupExperience = experienceTypeRaw === "グループ焙煎体験";
 
   // 予約枠の空き確認（決済前に二重予約を防ぐ）
+  const reservationStartedAt = Date.now();
   let available: boolean;
   try {
-    available = await isSlotAvailable(eventId);
+    available = await isSlotAvailable(eventId, { type: experienceTypeRaw });
   } catch {
     return NextResponse.json(
       { error: "空き確認に失敗しました。しばらくしてから再度お試しください" },
@@ -282,6 +284,7 @@ export async function POST(request: NextRequest) {
     }
 
     const metadata: Record<string, string> = {
+      reservationStartedAt: String(reservationStartedAt),
       eventId,
       experienceType: experienceTypeRaw,
       email,
@@ -299,6 +302,8 @@ export async function POST(request: NextRequest) {
       coffeeDrinkingFrequency: sanitizeString(body["coffeeDrinkingFrequency"]),
       cancellationToken,
     };
+    const lineCampaign = reservationLineCampaign(body["lineCampaign"]);
+    if (lineCampaign) metadata.lineCampaign = lineCampaign;
 
     if (isOnsite && location) {
       metadata.location = location.slice(0, 490);

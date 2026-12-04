@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getStripe } from "@/shared/payments/stripe";
+import { reservationLineCampaign } from "@/features/reservation/line-attribution";
 import { ReservationCompleteClient } from "./ReservationCompleteClient";
 
 export const metadata: Metadata = {
@@ -74,6 +75,8 @@ export default async function ReservationCompletePage({
 
   return (
     <ReservationCompleteClient
+      stripeCheckoutSessionId={session_id}
+      reportLineBooking={Boolean(reservationLineCampaign(sessionData.metadata.lineCampaign))}
       eventId={eventId}
       experienceType={experienceType}
       email={email ?? sessionData.customerEmail ?? ""}

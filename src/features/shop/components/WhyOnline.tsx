@@ -1,4 +1,5 @@
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
+import { shippingFeeNotation, tshirtShippingNotice } from "../receiving-method";
 
 /** Approved copy for the /shop section. While sales are paused it sits right
  * before 配送について in ShopCatalog; after reopening it follows the purchase
@@ -8,8 +9,8 @@ export const whyOnlineHeading = "オンラインで頼むと、いいこと";
 
 export const whyOnlineItems = [
   {
-    title: "あなたの注文のために焙煎します",
-    body: "三十日珈琲の焙煎豆は、ご注文をいただいてから焙煎します。そのため発送まで7日以内のお時間をいただきますが、届くのは焙煎したての豆です。",
+    title: "焙煎してからお届けします",
+    body: "三十日珈琲では、ご注文を受け付けた豆を焙煎してお届けします。焙煎した日に発送します。日程は、ご注文内容の確認後にメールでお知らせします。",
   },
   {
     title: "少しずつ、ていねいに",
@@ -24,8 +25,8 @@ export const whyOnlineItems = [
     body: "発送から1〜3日でお届け。ポスト投函なので、受け取りを待つ必要はありません。",
   },
   {
-    title: "送料は全国どこでも¥370",
-    body: "¥5,000以上のご注文で送料無料です。",
+    title: "コーヒーとTシャツの送料",
+    body: `コーヒーの送料は${shippingFeeNotation}。${tshirtShippingNotice}`,
   },
   {
     title: "上野原に来られない月も",

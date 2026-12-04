@@ -19,7 +19,7 @@ describe("販売を再開した後のショップのページ", () => {
     expect(panelEnd).toBeGreaterThan(panel);
     expect(section).toBeGreaterThan(panelEnd);
     expect(html.split(heading)).toHaveLength(2);
-    expect(html).toContain("送料は全国どこでも¥370");
+    expect(html).toContain("コーヒーとTシャツの送料");
     // 休止中の商品案内（ShopCatalog）は出さない。
     expect(html).not.toContain("焙煎豆の通販を一時お休みさせていただきます");
     expect(html).not.toContain("配送について");

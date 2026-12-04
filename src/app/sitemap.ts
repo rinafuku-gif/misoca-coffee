@@ -1,7 +1,8 @@
+import { siteOrigin } from "@/shared/site-origin";
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://misoca-coffee.vercel.app";
+  const baseUrl = siteOrigin;
 
   return [
     // Build time is not a content update time. Omit unverified lastModified.

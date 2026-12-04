@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock("@/features/roast-diagnosis/recorded-basis", () => ({
+  knownRecordedLotKey: async (name: string) => name === "検証用焙煎豆" ? "ab".repeat(32) : undefined,
+}));
 vi.mock("@/shared/notion/client", async importOriginal => ({
   ...await importOriginal<typeof import("@/shared/notion/client")>(),
   notion: { dataSources: { query: mocks.query } },
@@ -29,6 +32,7 @@ function page(id: string, over: { status?: string; image?: unknown; parent?: str
 beforeEach(() => {
   vi.stubEnv("NOTION_API_KEY", "dummy-not-a-key"); vi.stubEnv("NOTION_DATABASE_ID", fixed); vi.stubEnv("MISOCA_SITE_VISIBILITY_AUTHORITY", "emdash");
   mocks.query.mockReset();
+ 
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); vi.resetModules(); });
 
@@ -94,13 +98,31 @@ describe("販売中の豆の表示データ（読み取りのみ）", () => {
   it("経路は短い共有キャッシュで返し、失敗はキャッシュしない", async () => {
     mocks.query.mockResolvedValue({ object: "list", results: [page(pageA)] });
     const { GET } = await import("@/app/api/shop/bean-display/route");
-    const ok = await GET();
+    const request = new Request("http://localhost/api/shop/bean-display");
+    const ok = await GET(request);
     expect(ok.status).toBe(200); expect(ok.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=60");
     expect((await ok.json()).items).toHaveLength(1);
     vi.resetModules(); vi.stubEnv("NOTION_API_KEY", "");
     const { GET: again } = await import("@/app/api/shop/bean-display/route");
-    const failed = await again();
+    const failed = await again(request);
     expect(failed.status).toBe(503); expect(failed.headers.get("cache-control")).toBe("no-store");
     expect(await failed.text()).not.toMatch(/notion|key|secret/i);
+  });
+  it("同じ商品行の照合キーは診断から要求した場合だけ返す。未照合と豆以外は公開しない", async () => {
+    mocks.query.mockResolvedValue({ object: "list", results: [
+      page(pageA, { extra: { "RoastWorldの豆名": rich("検証用焙煎豆"), "RoastWorldの豆ID":rich("fixture-bean-id") } }),
+      page(pageB, { extra: { "RoastWorldの豆名": rich("検証用焙煎豆"), 商品の種類: { type: "select", select: { name: "ドリップバッグ" } } } }),
+      page("33333333-3333-4333-8333-333333333333", { extra: { "RoastWorldの豆名": rich("照合できない検証用焙煎豆") } }),
+    ] });
+    const { GET } = await import("@/app/api/shop/bean-display/route");
+    const url = "http://localhost/api/shop/bean-display";
+    const regular = await (await GET(new Request(url))).text();
+    expect(regular).not.toContain("roastWorldLotKey");
+    expect(regular).not.toContain("roastWorldLiveLotKey");
+    const extra = await (await GET(new Request(url + "?roastReference=1"))).text();
+    expect(extra).not.toContain("検証用焙煎豆");
+    expect(extra).not.toContain("fixture-bean-id");
+    expect(JSON.parse(extra).items[0].roastWorldLiveLotKey).toMatch(/^[a-f0-9]{64}$/);
+    expect(JSON.parse(extra).items.map((item: { roastWorldLotKey?: string }) => item.roastWorldLotKey)).toEqual(["ab".repeat(32), undefined, undefined]);
   });
 });

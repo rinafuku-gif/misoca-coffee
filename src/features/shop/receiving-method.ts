@@ -31,7 +31,7 @@ export const deliveryMethodsSchema = z.array(z.enum(DELIVERY_METHODS)).min(1).ma
  * shipping keeps working exactly as before. */
 export const catalogDeliveryMethodsSchema = deliveryMethodsSchema.optional().catch(undefined);
 
-type CartLines = readonly { skuId: string; quantity: number }[];
+type CartLines = readonly { skuId: string; quantity: number; grams?: number }[];
 
 /** The choices to show. Empty means no chooser: shipping only, as before.
  * Shown only when the catalog offers something besides shipping AND the cart
@@ -64,7 +64,10 @@ export function checkoutRequestBody(attempt: { purchaseKey: string; lines: CartL
 // ---------------------------------------------------------------------------
 
 /** 特定商取引法に基づく表記の「送料」と同じ書き方（試験で突き合わせる）。表示だけに使い、計算や判定には使わない。 */
-export const shippingFeeNotation = "全国一律 ¥370（¥5,000以上で送料無料）";
+export const freeShippingText = "Tシャツを含む商品小計 ¥5,000以上で送料無料";
+export const shippingFeeNotation = `全国一律 ¥370（${freeShippingText}）`;
+export const tshirtShippingFeeNotation = "全国一律 1枚につき ¥370";
+export const tshirtShippingNotice = `Tシャツはクリックポストで別送します。${freeShippingText}です。送料無料の条件に満たない場合、Tシャツの送料は${tshirtShippingFeeNotation}です。`;
 
 export const pickupPlace = {
   name: "見晴亭",
@@ -104,7 +107,7 @@ export const receivingCopy = {
   saveFailed: "受け取り方法を保存できません。内容を保持できるまで決済は始めません。",
   /** name = 送料の行や案内で使う呼び名。label と description = 選ぶ欄の文。 */
   methods: {
-    shipping: { name: "配送", label: "配送（全国）", description: `送料は${shippingFeeNotation}。郵便でポストに届きます。` },
+    shipping: { name: "配送", label: "配送（全国）", description: `コーヒーの送料は${shippingFeeNotation}。郵便でポストに届きます。` },
     local_delivery: { name: "上野原市内お届け", label: "上野原市内へお届け", description: "送料無料。上野原市内にお住まいの方限定で、当店が直接ポストへお届けします。" },
     store_pickup: { name: "店頭受け取り", label: "店頭で受け取る", description: `送料無料。ご用意ができましたらメールでお知らせします。お知らせのあと、コーヒースタンドの営業日（${pickupPlace.days}）に、${pickupPlace.name}（${pickupPlace.access}）でお受け取りください。` },
   },

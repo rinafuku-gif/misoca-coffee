@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/shared/site-origin";
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
@@ -7,6 +8,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/api/", "/admin/", "/cms", "/cms/"],
     },
-    sitemap: "https://misoca-coffee.vercel.app/sitemap.xml",
+    sitemap: `${siteOrigin}/sitemap.xml`,
   };
 }

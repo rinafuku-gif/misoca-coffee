@@ -8,9 +8,13 @@ export const dynamic = "force-dynamic";
 const okHeaders = { "Cache-Control": "public, max-age=60, s-maxage=60", "X-Content-Type-Options": "nosniff" };
 const failHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    return NextResponse.json({ items: await readBeanDisplays() }, { headers: okHeaders });
+    const items = await readBeanDisplays();
+    if (new URL(request.url).searchParams.get("roastReference") === "1") {
+      return NextResponse.json({ items }, { headers: okHeaders });
+    }
+    return NextResponse.json({ items: items.map(({ roastWorldLotKey: _key, roastWorldLiveLotKey: _liveKey, ...display }) => display) }, { headers: okHeaders });
   } catch {
     return NextResponse.json({ error: "BEAN_DISPLAY_UNAVAILABLE" }, { status: 503, headers: failHeaders });
   }

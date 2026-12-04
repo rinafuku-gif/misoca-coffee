@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { beanGramsSchema, isBatchedBean } from "./roast-batch";
 import { PURCHASE_STORAGE_KEY, RECEIVING_METHODS, type BuyerStatus, type PurchaseCancellationResult } from "./purchaser-status";
 import { checkoutFormWireSchema } from "./checkout-form";
 
 export const PURCHASE_SESSION_KEY = "misoca-ec-purchase-session-v1";
-export const cartLinesSchema = z.array(z.object({ skuId: z.string().min(1).max(128), quantity: z.number().int().min(1).max(20) }).strict()).max(20).refine(lines => new Set(lines.map(l => l.skuId)).size === lines.length);
+export const cartLinesSchema = z.array(z.object({ skuId: z.string().min(1).max(128), quantity: z.number().int().min(1).max(20), grams: beanGramsSchema.optional() }).strict().refine(line => line.grams === undefined || (line.quantity === 1 && isBatchedBean(line.skuId)))).max(20).refine(lines => new Set(lines.map(l => l.skuId)).size === lines.length);
 /** Chosen receiving method. Saved only when it is not shipping, so a shipping
  * cart and a shipping attempt are stored exactly as before. The attempt keeps
  * its own copy: returning to the same payment must send the same method. */
@@ -38,6 +39,7 @@ export function reconcilePurchasedCart(storage: StoragePort, key: string, status
   if (status.payment !== "confirmed" || !attempt || key !== attempt.purchaseKey || attempt.settledOrderId) return session;
   const sorted = (lines: { skuId: string; quantity: number }[]) => JSON.stringify(lines.map(l => ({ skuId: l.skuId, quantity: l.quantity })).sort((a, b) => a.skuId < b.skuId ? -1 : a.skuId > b.skuId ? 1 : 0));
   if (sorted(attempt.lines) !== sorted(status.items)) throw new Error("PURCHASE_RECEIPT_MISMATCH");
+  if (attempt.lines.some(line => line.grams !== undefined && !status.items.some(item => item.skuId === line.skuId && item.unit === `${line.grams}g・豆`))) throw new Error("PURCHASE_RECEIPT_MISMATCH");
   const bought = new Map(attempt.lines.map(l => [l.skuId, l.quantity]));
   const cart = session.cart.map(l => ({ ...l, quantity: Math.max(0, l.quantity - (bought.get(l.skuId) ?? 0)) })).filter(l => l.quantity > 0);
   const next = { ...session, cart, attempt: { ...attempt, settledOrderId: status.orderReference } };

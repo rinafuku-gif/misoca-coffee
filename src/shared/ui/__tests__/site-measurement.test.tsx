@@ -84,7 +84,7 @@ describe("計測するページと計測しないページの行き来は、ペ�
     expect(read("src/app/shop/order/page.tsx")).toContain('from "@/features/shop/components/PurchasePanel"');
     expect(read("src/app/shop/success/page.tsx")).toContain('from "@/features/shop/components/PurchaserStatusPanel"');
     const imported = (file: string) => [...read(join(components, file)).matchAll(/from "\.\/([A-Za-z]+)"/g)].map(match => match[1]).filter(name => /^[A-Z]/.test(name)).sort();
-    expect(imported("PurchasePanel.tsx")).toEqual(["BeanCard", "BeanDetailModal", "CartDrawer", "CheckoutForm", "CheckoutParts", "PurchaseBrand", "PurchaseTerms", "RoastPreferenceFields", "UnlistedCartItems"]);
+    expect(imported("PurchasePanel.tsx")).toEqual(["BeanCard", "BeanDetailModal", "CartDrawer", "CheckoutForm", "CheckoutParts", "PurchaseBrand", "PurchaseTerms", "RoastPreferenceFields", "TshirtProducts", "UnlistedCartItems"]);
     // Lower-case modules are not caught by the pattern above; list them by hand.
     expect([...read(join(components, "PurchasePanel.tsx")).matchAll(/from "\.\/([a-z][a-z-]*)"/g)].map(match => match[1]).sort()).toEqual(["shop-catalog-parts", "use-page-top"]);
     expect([...read(join(components, "PurchaserStatusPanel.tsx")).matchAll(/from "\.\/([a-z][a-z-]*)"/g)].map(match => match[1])).toEqual(["use-page-top"]);

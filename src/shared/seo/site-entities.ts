@@ -1,7 +1,8 @@
 import access from "@content/pages/access.json";
 import stand from "@content/pages/stand.json";
 
-export const siteOrigin = "https://misoca-coffee.vercel.app";
+import { siteOrigin } from "../site-origin";
+export { siteOrigin } from "../site-origin";
 const organizationId = `${siteOrigin}/#organization`;
 const websiteId = `${siteOrigin}/#website`;
 

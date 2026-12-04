@@ -90,6 +90,13 @@ describe("購入手続きの部品", () => {
     expect(html).toContain('for="checkout-method-store_pickup"');
     expect(renderToStaticMarkup(<MethodPicker methods={[]} value="shipping" onChange={noop} />)).toBe("");
   });
+  it("案内は都度受付の焙煎豆の注文だけに表示する", () => {
+    const note = "ご注文内容の確認後にメールでお知らせします。";
+    expect(renderToStaticMarkup(<CheckoutTerms method="shipping" hasRoastedBeans />)).toContain("焙煎・発送予定日");
+    expect(renderToStaticMarkup(<CheckoutTerms method="shipping" hasRoastedBeans />)).toContain(note);
+    expect(renderToStaticMarkup(<CheckoutTerms method="shipping" hasRoastedBeans scheduled />)).not.toContain(note);
+    expect(renderToStaticMarkup(<CheckoutTerms method="shipping" />)).not.toContain(note);
+  });
   it("最終確認の項目（支払いの時期と方法・引渡し・返品）と2つのリンク。文は既存の文か、その短縮だけ。金額は書かない", () => {
     const shipping = renderToStaticMarkup(<CheckoutTerms method="shipping" />);
     for (const text of [purchaseConditions.paymentMethod, "次の画面でのお手続きが完了したときに決済されます。", purchaseConditions.shipping, purchaseConditions.customerReturn, purchaseConditions.defect]) expect(shipping).toContain(text);

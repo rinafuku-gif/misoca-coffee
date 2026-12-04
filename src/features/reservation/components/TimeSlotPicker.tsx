@@ -17,7 +17,7 @@ interface TimeSlotPickerProps {
 
 const EXPERIENCE_TYPE_LABEL: Record<ExperienceType, { label: string; description: string; color: string; disabledColor: string }> = {
   "プライベート焙煎体験": {
-    label: "プライベート",
+    label: "ペア（プライベート）",
     description: "完全貸し切り・1組限定",
     color: "border-gold/40 bg-white hover:border-gold hover:shadow-md",
     disabledColor: "border-usuzumi/30 bg-usuzumi/5 cursor-not-allowed",

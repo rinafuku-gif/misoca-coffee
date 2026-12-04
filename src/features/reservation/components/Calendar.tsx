@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { CalendarSlot, ExperienceType } from "@/features/reservation/google-calendar";
+import { experienceLabels } from "../slot-management-contract";
 
 // ─── 型 ─────────────────────────────────────────────────────────────────────
 
@@ -391,7 +392,7 @@ export function Calendar({ onDateSelect }: CalendarProps) {
                   key={type}
                   className={`text-[10px] tracking-widest px-3 py-1 rounded-full font-light ${EXPERIENCE_TYPE_COLOR[type]}`}
                 >
-                  {type}
+                  {experienceLabels[type]}
                 </span>
               ))}
             </div>

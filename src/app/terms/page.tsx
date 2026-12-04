@@ -38,6 +38,7 @@ export default function TermsPage() {
             <li>{receivingTerms.storePickup}</li>
             <li>{receivingTerms.storePickupHold}</li>
             <li>{receivingTerms.storePickupDefect}</li>
+            <li>焙煎・発送の日程を注文時にご案内している商品は、その日程に合わせて焙煎し、表示した発送予定日または受取準備予定日を基準にお渡しします。</li>
           </ul>
 
           <h3>第4条（知的財産権）</h3>

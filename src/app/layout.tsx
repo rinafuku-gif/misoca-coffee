@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Noto_Sans_JP, Noto_Serif_JP, Playfair_Display } from "next/font/google";
 import { SiteShell } from "@/shared/ui/SiteShell";
 import { SiteMeasurement } from "@/shared/ui/SiteMeasurement";
-import { siteEntities, structuredDataJson } from "@/shared/seo/site-entities";
+import { siteEntities, siteOrigin, structuredDataJson } from "@/shared/seo/site-entities";
 import "./globals.css";
 
 const notoSans = Noto_Sans_JP({
@@ -27,7 +27,7 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://misoca-coffee.vercel.app"),
+  metadataBase: new URL(siteOrigin),
   title: {
     default: "三十日珈琲 Shared Roasting | コーヒーと暮らす。古くて新しい、みんなの焙煎所",
     template: "%s | 三十日珈琲",
