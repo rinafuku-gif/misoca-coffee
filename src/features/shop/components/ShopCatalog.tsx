@@ -296,7 +296,7 @@ export default function ShopCatalog() {
                         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-700" />
 
                         {/* Roast Badge */}
-                        <span className="absolute top-4 left-4 bg-konsumi/80 text-white text-[10px] px-3 py-1.5 tracking-wider">
+                        <span className="absolute top-4 left-4 bg-konsumi text-white text-xs px-3 py-1.5 tracking-wider">
                           {product.roast}
                         </span>
 
@@ -330,12 +330,12 @@ export default function ShopCatalog() {
                         {/* Detail Tags */}
                         <div className="flex flex-wrap gap-1.5 mb-4">
                           {product.process && (
-                            <span className="text-[10px] text-haicha/70 border border-karekusa/15 px-2 py-0.5 tracking-wide">
+                            <span className="text-xs text-haicha border border-karekusa/15 px-2 py-0.5 tracking-wide">
                               {product.process}
                             </span>
                           )}
                           {product.variety && (
-                            <span className="text-[10px] text-haicha/70 border border-karekusa/15 px-2 py-0.5 tracking-wide">
+                            <span className="text-xs text-haicha border border-karekusa/15 px-2 py-0.5 tracking-wide">
                               {product.variety}
                             </span>
                           )}
@@ -678,7 +678,7 @@ export default function ShopCatalog() {
               {/* Product Image */}
               <div className="relative aspect-[16/10] overflow-hidden">
                 <ProductPhoto image={selectedProduct.image} alt={selectedProduct.name} failed={failedImages.has(selectedProduct.id)} onError={() => setFailedImages((prev) => new Set(prev).add(selectedProduct.id))} sizes="(max-width: 768px) 100vw, 672px" variant="modal" />
-                <span className="absolute top-4 left-4 bg-konsumi/80 text-white text-[10px] px-3 py-1.5 tracking-wider">
+                <span className="absolute top-4 left-4 bg-konsumi text-white text-xs px-3 py-1.5 tracking-wider">
                   {selectedProduct.roast}
                 </span>
               </div>

@@ -107,7 +107,7 @@ export function ExperienceClientSections() {
               </p>
               <Link
                 href="/shop"
-                className="group/link inline-flex items-center gap-3 text-karekusa font-medium text-sm tracking-wide hover:gap-5 transition-all duration-300"
+                className="group/link inline-flex min-h-11 items-center gap-3 text-karekusa font-medium text-sm tracking-wide hover:gap-5 transition-all duration-300"
               >
                 <span>オンラインショップへ</span>
                 <span className="w-8 h-px bg-karekusa group-hover/link:w-12 transition-all duration-300" />
