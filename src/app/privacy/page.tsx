@@ -45,6 +45,7 @@ export default function PrivacyPage() {
             <li>Stripe（決済）。カード情報はStripeの決済画面で取り扱い、当店ではカード番号を直接保持しません。</li>
             <li>Googleのメールサービス（お問い合わせの受付・返信、注文や予約の確認などのメール送信）。</li>
             <li>Notion（お問い合わせ・予約の記録）とGoogle カレンダー（予約日時の管理）。</li>
+            <li>Cloudflare上の注文管理サービス（ご注文とお届け先の記録）。</li>
           </ul>
 
           <h3>5. アクセス解析</h3>
@@ -60,7 +61,7 @@ export default function PrivacyPage() {
           <p>差出人のGoogleアカウントで、対象アプリへのアクセスを取り消すと送信専用接続を停止できます。保存済みの認可情報や運営担当者の登録の削除については、上記の連絡先へお問い合わせください。接続の停止後は新しいログインメールを送れなくなるため、復旧方法もあわせて確認します。現在の接続と運営者登録の確認をせず、自動で登録し直すことはありません。</p>
           <p>機能の概要は<a href="/management-login-info" className="underline underline-offset-4">管理ログインメールについて</a>をご覧ください。</p>
 
-          <p className="text-xs text-haicha/60 mt-8">制定日：2025年1月1日　改定日：2026年12月5日</p>
+          <p className="text-xs text-haicha mt-8">制定日：2025年1月1日　改定日：2026年12月5日</p>
         </div>
       </section>
     </>

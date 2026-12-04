@@ -30,8 +30,9 @@ export default function TermsPage() {
           </ul>
 
           <h3>第3条（オンラインショップについて）</h3>
+          <p>コーヒーの発送・お受け取りと、商品の返品条件は以下のとおりです。</p>
           <ul>
-            <li>コーヒーの配送については、次のとおりです。{purchaseConditions.shipping}</li>
+            <li>{purchaseConditions.shipping}</li>
             <li>{purchaseConditions.customerReturn}</li>
             <li>{purchaseConditions.defect}</li>
             <li>{receivingTerms.availability}</li>

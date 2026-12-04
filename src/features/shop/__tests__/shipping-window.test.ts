@@ -5,7 +5,7 @@ import { SHOP_PAUSED } from "../policy";
 import { shippingFeeNotation, tshirtShippingFeeNotation } from "../receiving-method";
 
 describe("confirmed shipping window without reopening checkout", () => {
-  it.each(["src/app/terms/page.tsx", "src/app/tokushoho/page.tsx", "src/features/shop/components/ShopCatalog.tsx", "content/pages/faq.json"])("uses seven days for shipping in %s", path => {
+  it.each(["src/features/shop/components/PurchaseTerms.tsx", "src/app/tokushoho/page.tsx", "src/features/shop/components/ShopCatalog.tsx", "content/pages/faq.json"])("uses seven days for shipping in %s", path => {
     const source = readFileSync(resolve(path), "utf8");
     expect(source).toContain("7日以内に発送");
     expect(source).not.toContain("3日以内に発送");
