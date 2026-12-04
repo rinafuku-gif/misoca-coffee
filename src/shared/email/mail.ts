@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { siteOrigin } from "../site-origin";
 
 let _transporter: nodemailer.Transporter | null = null;
 
@@ -53,7 +54,7 @@ export async function sendOrderNotification(order: OrderNotification, overrideTo
     ? `〒${addr.postal_code || ""}\n  ${addr.state || ""}${addr.city || ""}${addr.line1 || ""}${addr.line2 ? "\n  " + addr.line2 : ""}`
     : "未入力";
 
-  const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL?.trim() || "https://misoca-coffee.vercel.app").replace(/\/$/, "");
+  const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL?.trim() || siteOrigin).replace(/\/$/, "");
   const giftSendUrl = order.isGiftTicket && order.customerEmail
     ? `${baseUrl}/api/admin/send-gift-ticket?session_id=${encodeURIComponent(order.sessionId)}&email=${encodeURIComponent(order.customerEmail)}&name=${encodeURIComponent(order.customerName || "")}`
     : null;
@@ -137,7 +138,7 @@ ${itemList}
 
 三十日珈琲 Shared Roasting
 misocacoffee@gmail.com
-https://misoca-coffee.vercel.app
+${siteOrigin}
 `.trim();
 
   await getTransporter().sendMail({
@@ -202,7 +203,7 @@ JR中央本線「上野原」駅より送迎あり（要予約）
 
 三十日珈琲 Shared Roasting
 misocacoffee@gmail.com
-https://misoca-coffee.vercel.app
+${siteOrigin}
 `.trim();
 }
 
@@ -267,7 +268,7 @@ export async function sendReservationConfirmation(params: ReservationMailParams)
     return;
   }
 
-  const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL?.trim() || "https://misoca-coffee.vercel.app").replace(/\/$/, "");
+  const baseUrl = (process.env.NEXT_PUBLIC_BASE_URL?.trim() || siteOrigin).replace(/\/$/, "");
   const cancelUrl = `${baseUrl}/experience/cancel?eventId=${encodeURIComponent(params.eventId)}&token=${encodeURIComponent(params.cancellationToken)}`;
   const dateText = formatReservationDate(params.date, params.startTime, params.endTime);
 
@@ -332,7 +333,7 @@ ${cancelUrl}
 
 三十日珈琲 Shared Roasting
 misocacoffee@gmail.com
-https://misoca-coffee.vercel.app
+${siteOrigin}
 `.trim();
 
   await getTransporter().sendMail({
@@ -452,7 +453,7 @@ ${params.name} 様
 
 三十日珈琲 Shared Roasting
 misocacoffee@gmail.com
-https://misoca-coffee.vercel.app
+${siteOrigin}
 `.trim();
 
   await getTransporter().sendMail({

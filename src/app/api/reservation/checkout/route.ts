@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
+import { siteOrigin } from "@/shared/site-origin";
 import { getStripe } from "@/shared/payments/stripe";
 import { reservationLineCampaign } from "@/features/reservation/line-attribution";
 import { isSlotAvailable, getGroupRemainingCapacity } from "@/features/reservation/google-calendar";
@@ -247,7 +248,7 @@ export async function POST(request: NextRequest) {
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
       : null) ||
-    "https://misoca-coffee.vercel.app"
+    siteOrigin
   ).replace(/\/$/, "");
 
   // Stripe Checkout Session を作成

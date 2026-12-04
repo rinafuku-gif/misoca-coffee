@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/shared/ui/PageHero";
-const siteOrigin = "https://misoca-coffee.vercel.app";
+import { siteOrigin } from "@/shared/site-origin";
 
 export const metadata: Metadata = {
   title: "管理ログインメールについて",

@@ -4,7 +4,7 @@ import path from "node:path";
 const siteContentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://js.stripe.com",
-  "connect-src 'self' https://api.stripe.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://api.open-meteo.com https://get.geojs.io",
+  "connect-src 'self' https://api.stripe.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.google.com https://api.open-meteo.com https://get.geojs.io",
   "frame-src https://js.stripe.com https://www.google.com",
   "font-src 'self' https://fonts.gstatic.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
