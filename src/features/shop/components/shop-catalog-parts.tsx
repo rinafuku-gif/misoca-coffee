@@ -52,7 +52,7 @@ export function NewArrivalBanner({ paused = false }: { paused?: boolean }) {
       <ScrollReveal>
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div>
-            <p className="font-[family-name:var(--font-display)] text-[11px] tracking-[0.5em] text-gold font-light mb-3 uppercase">New Arrival</p>
+            <p className="font-[family-name:var(--font-display)] text-xs tracking-[0.5em] text-karekusa mb-3 uppercase">New Arrival</p>
             <h2 className="font-serif text-lg md:text-xl text-konsumi tracking-wider font-light mb-3">新商品: 上野原ゆずインフューズドコーヒー</h2>
             <p className="text-sm text-haicha leading-[2] tracking-wide">
               山梨県上野原市の規格外ゆずを生豆に漬け込んでから焙煎した一杯。

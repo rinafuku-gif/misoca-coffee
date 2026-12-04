@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { PageHero } from "@/shared/ui/PageHero";
 import { serviceMetadata } from "@/shared/seo/service-metadata";
-import { receivingTerms } from "@/features/shop/receiving-method";
+import { purchaseConditions } from "@/features/shop/components/PurchaseTerms";
+import { receivingTerms, tshirtShippingNotice } from "@/features/shop/receiving-method";
 
 export const metadata: Metadata = serviceMetadata("/terms", {
   title: "利用規約",
@@ -29,10 +30,11 @@ export default function TermsPage() {
           </ul>
 
           <h3>第3条（オンラインショップについて）</h3>
+          <p>コーヒーの発送・お受け取りと、商品の返品条件は以下のとおりです。</p>
           <ul>
-            <li>商品は注文確定後に焙煎し、7日以内に発送いたします。</li>
-            <li>商品の性質上、お客様都合による返品・交換はお受けできません。</li>
-            <li>商品に不備があった場合は、到着後7日以内にご連絡ください。</li>
+            <li>{purchaseConditions.shipping}</li>
+            <li>{purchaseConditions.customerReturn}</li>
+            <li>{purchaseConditions.defect}</li>
             <li>{receivingTerms.availability}</li>
             <li>{receivingTerms.localDelivery}</li>
             <li>{receivingTerms.storePickup}</li>
@@ -40,6 +42,12 @@ export default function TermsPage() {
             <li>{receivingTerms.storePickupDefect}</li>
             <li>焙煎・発送の日程を注文時にご案内している商品は、その日程に合わせて焙煎し、表示した発送予定日または受取準備予定日を基準にお渡しします。</li>
           </ul>
+
+          <h4>Tシャツ</h4>
+          <p>{tshirtShippingNotice}</p>
+
+          <h4>焙煎体験ギフトチケット</h4>
+          <p>ギフトチケットは電子チケットで、有効期限はご購入日から6か月後までです。チケット情報はご購入者から贈る相手へお送りください。受け取った方は、LINE公式アカウントまたはInstagramのDMから体験日時をご予約ください。</p>
 
           <h3>第4条（知的財産権）</h3>
           <p>当サイトに掲載されている文章、画像、デザイン等の著作権は当店に帰属します。無断転載・複製を禁じます。</p>

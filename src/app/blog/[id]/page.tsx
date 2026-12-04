@@ -164,7 +164,7 @@ function NotionBlockRenderer({ block }: { block: NotionBlock }) {
             />
           </div>
           {caption && (
-            <figcaption className="text-xs text-haicha/60 mt-3 text-center">
+            <figcaption className="text-xs text-haicha mt-3 text-center">
               {caption}
             </figcaption>
           )}
@@ -217,7 +217,7 @@ export default async function BlogPostPage({ params }: Props) {
           <ScrollReveal>
             <Link
               href="/blog"
-              className="inline-flex items-center gap-2 text-xs text-haicha/60 hover:text-gold tracking-wide transition-colors mb-10"
+              className="inline-flex min-h-11 items-center gap-2 text-xs text-haicha hover:text-karekusa tracking-wide transition-colors mb-10"
             >
               <span className="text-base">&larr;</span> ジャーナル一覧に戻る
             </Link>
@@ -229,7 +229,7 @@ export default async function BlogPostPage({ params }: Props) {
             <h1 className="font-serif text-2xl md:text-3xl text-konsumi tracking-wider font-light leading-[1.6] mb-6">
               {post.title}
             </h1>
-            <p className="text-sm text-haicha/60">{formatDate(post.date)}</p>
+            <p className="text-sm text-haicha">{formatDate(post.date)}</p>
           </ScrollReveal>
         </div>
       </section>
@@ -270,7 +270,7 @@ export default async function BlogPostPage({ params }: Props) {
           <div className="mt-16 pt-8 border-t border-usuzumi/20">
             <Link
               href="/blog"
-              className="inline-flex items-center gap-2 text-sm text-haicha hover:text-gold tracking-wide transition-colors"
+              className="inline-flex min-h-11 items-center gap-2 text-sm text-haicha hover:text-karekusa tracking-wide transition-colors"
             >
               <span className="text-lg">&larr;</span> ジャーナル一覧に戻る
             </Link>

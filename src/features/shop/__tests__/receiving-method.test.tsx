@@ -432,7 +432,7 @@ describe("注文の状況の画面は、応答の receiving に合わせる", ()
 describe("利用規約 第3条と特定商取引法の表記", () => {
   const terms = renderToStaticMarkup(<TermsPage />);
   const scheduledTerms = "焙煎・発送の日程を注文時にご案内している商品は、その日程に合わせて焙煎し、表示した発送予定日または受取準備予定日を基準にお渡しします。";
-  const article3 = [.../第3条（オンラインショップについて）<\/h3><ul>(.*?)<\/ul>/.exec(terms)?.[1].matchAll(/<li>(.*?)<\/li>/g) ?? []].map(match => match[1]);
+  const article3 = [.../第3条（オンラインショップについて）<\/h3><p>[^<]*<\/p><ul>(.*?)<\/ul>/.exec(terms)?.[1].matchAll(/<li>(.*?)<\/li>/g) ?? []].map(match => match[1]);
   it("第3条は、既存の3つの文に受け取りと焙煎日程の条件を足す", () => {
     expect(article3).toEqual([
       "商品は注文確定後に焙煎し、7日以内に発送いたします。",
@@ -445,17 +445,20 @@ describe("利用規約 第3条と特定商取引法の表記", () => {
       "店頭受け取りの商品に不備があった場合は、お受け取り後7日以内にご連絡ください。",
       scheduledTerms,
     ]);
-    const source = read("src/app/terms/page.tsx");
-    for (const sentence of article3.slice(0, 3)) expect(source).toContain(`<li>${sentence}</li>`);
     expect(article3.slice(0, 3)).toEqual([purchaseConditions.shipping, purchaseConditions.customerReturn, purchaseConditions.defect]);
   });
-  it("第1条の現行ドメインと第3条の追記を除くと従来の規約と同じ", () => {
-    // 変える前（layer3）の利用規約の表示の sha256。logs/layer4-baseline-render.json に控えてある。
+  it("受け取り・ギフト券・Tシャツ・現行ドメインの追記以外は規約の既存表示を維持する", () => {
     const added = [...Object.values(receivingTerms), scheduledTerms].map(sentence => `<li>${sentence}</li>`).join("");
+    const intro = "<p>コーヒーの発送・お受け取りと、商品の返品条件は以下のとおりです。</p>";
+    const otherProducts = /<h4>Tシャツ<\/h4><p>[^<]+<\/p><h4>焙煎体験ギフトチケット<\/h4><p>[^<]+<\/p>/;
+    expect(terms).toContain("misocacoffee.com");
     expect(terms).toContain(added);
-    expect(terms).toContain("（misocacoffee.com）");
-    const normalized = terms.replace(added, "").replace("（misocacoffee.com）", "（misoca-coffee.vercel.app）");
-    expect(sha256(normalized)).toBe("189eb07e8f7a960b71581d44f6e64d1bf781ea613b3718d03a56bb7b84a3995e");
+    expect(terms).toContain(intro);
+    expect(terms).toMatch(otherProducts);
+    expect(terms).toContain("ご購入日から6か月後まで");
+    const unchanged = terms.replace(added, "").replace(intro, "").replace(otherProducts, "").replace("misocacoffee.com", "misoca-coffee.vercel.app");
+    // layer3 の利用規約表示の SHA-256（logs/layer4-baseline-render.json）。
+    expect(sha256(unchanged)).toBe("189eb07e8f7a960b71581d44f6e64d1bf781ea613b3718d03a56bb7b84a3995e");
   });
   it("購入画面の条件の欄に出す受け取りの文は、規約と一字も違わない", () => {
     expect(receivingCopy.conditions.local_delivery[0].text).toBe(article3[4]);

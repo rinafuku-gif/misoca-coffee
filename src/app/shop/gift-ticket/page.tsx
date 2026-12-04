@@ -1,70 +1,17 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 
-const CART_STORAGE_KEY = "misoca-coffee-cart";
+import { lineAccount } from "@/shared/ui/social-accounts";
+import { shareMetadata } from "@/shared/seo/share-metadata";
 
-interface CartItem {
-  product: {
-    id: string;
-    name: string;
-    price: number;
-    unit: string;
-    image: string;
-    [key: string]: unknown;
-  };
-  quantity: number;
-}
-
-const giftProduct = {
-  id: "gift-roasting-experience",
-  name: "焙煎体験ギフトチケット",
-  origin: "",
-  roast: "",
-  flavor: "",
-  price: 8800,
-  unit: "1枚",
+export const metadata = shareMetadata({
+  title: "焙煎体験ギフトチケット",
+  description: "三十日珈琲の古民家で楽しむ焙煎体験の電子ギフトチケット。贈り方と、受け取った方のご予約方法をご案内します。",
   image: "/images/experience/gallery-1.jpg",
-  inStock: true,
-  process: "",
-  variety: "",
-  region: "",
-  farm: "",
-  altitude: "",
-  description: "",
-};
+});
 
 export default function GiftTicketPage() {
-  const [added, setAdded] = useState(false);
-
-  const addToCart = useCallback(() => {
-    let cart: CartItem[] = [];
-    try {
-      const stored = localStorage.getItem(CART_STORAGE_KEY);
-      if (stored) cart = JSON.parse(stored);
-    } catch { /* ignore */ }
-
-    const existing = cart.find((item) => item.product.id === giftProduct.id);
-    if (existing) {
-      existing.quantity += 1;
-    } else {
-      cart.push({ product: giftProduct, quantity: 1 });
-    }
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-
-    setAdded(true);
-    setTimeout(() => setAdded(false), 2000);
-  }, []);
-
-  // Reset scroll position
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
   return (
     <>
       {/* Hero */}
@@ -73,7 +20,7 @@ export default function GiftTicketPage() {
           <ScrollReveal>
             <Link
               href="/shop"
-              className="inline-flex items-center gap-2 text-xs text-haicha/60 hover:text-gold tracking-wide transition-colors mb-10"
+              className="inline-flex min-h-11 items-center gap-2 text-xs text-haicha hover:text-gold tracking-wide transition-colors mb-10"
             >
               <span className="text-base">&larr;</span> ショップに戻る
             </Link>
@@ -102,13 +49,13 @@ export default function GiftTicketPage() {
               <h1 className="font-serif text-2xl md:text-3xl text-konsumi tracking-wider font-light mb-4 leading-[1.5]">
                 古民家で憧れの焙煎体験
               </h1>
-              <p className="text-xs text-haicha/60 mb-6">電子チケット</p>
+              <p className="text-xs text-haicha mb-6">電子チケット</p>
 
               <p className="text-4xl font-light text-gold mb-2">
                 ¥8,800
                 <span className="text-sm text-haicha ml-2">（税込）</span>
               </p>
-              <p className="text-xs text-haicha/60 mb-8">
+              <p className="text-xs text-haicha mb-8">
                 送料無料・電子チケット
               </p>
 
@@ -119,46 +66,25 @@ export default function GiftTicketPage() {
                 お祝いごとなどに日頃の感謝の気持ちを込めて贈っていただけると嬉しいです。
               </p>
 
-              {/* Add to Cart */}
-              <motion.button
-                onClick={addToCart}
-                whileTap={{ scale: 0.97 }}
-                className={`w-full py-4 text-sm tracking-[0.15em] transition-all duration-500 mb-4 ${
-                  added
-                    ? "bg-konsumi text-white"
-                    : "bg-gold/90 hover:bg-gold text-white"
-                }`}
+              <p id="gift-purchase" className="scroll-mt-28 mb-4 text-sm text-haicha">ご購入方法はLINEまたはメールでお問い合わせください。</p>
+              <a
+                href={lineAccount.href}
+                className="mb-4 flex min-h-11 w-full items-center justify-center bg-gold px-5 py-3 text-sm text-sumi hover:bg-gold-dark"
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                <AnimatePresence mode="wait">
-                  {added ? (
-                    <motion.span
-                      key="added"
-                      initial={{ opacity: 0, y: 5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -5 }}
-                      className="flex items-center justify-center gap-2"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M5 13l4 4L19 7" />
-                      </svg>
-                      カートに追加しました
-                    </motion.span>
-                  ) : (
-                    <motion.span
-                      key="add"
-                      initial={{ opacity: 0, y: 5 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -5 }}
-                    >
-                      カートに入れる
-                    </motion.span>
-                  )}
-                </AnimatePresence>
-              </motion.button>
+                LINEでギフト券の購入を相談する
+              </a>
+              <a
+                href="mailto:misocacoffee@gmail.com"
+                className="mb-4 flex min-h-11 items-center justify-center text-sm text-karekusa underline underline-offset-4"
+              >
+                メールでギフト券の購入を相談する
+              </a>
 
               <Link
                 href="/shop"
-                className="block text-center text-xs text-haicha/60 hover:text-gold tracking-wide transition-colors"
+                className="flex min-h-11 items-center justify-center text-xs text-haicha hover:text-karekusa tracking-wide transition-colors"
               >
                 お買い物を続ける
               </Link>
@@ -191,7 +117,7 @@ export default function GiftTicketPage() {
               </p>
               <ol className="space-y-4">
                 <li className="flex gap-4">
-                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gold/10 text-gold text-xs flex items-center justify-center font-medium">
+                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gold/10 text-karekusa text-xs flex items-center justify-center font-medium">
                     1
                   </span>
                   <p className="text-sm text-haicha leading-[2] tracking-wide pt-0.5">
@@ -199,7 +125,7 @@ export default function GiftTicketPage() {
                   </p>
                 </li>
                 <li className="flex gap-4">
-                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gold/10 text-gold text-xs flex items-center justify-center font-medium">
+                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gold/10 text-karekusa text-xs flex items-center justify-center font-medium">
                     2
                   </span>
                   <p className="text-sm text-haicha leading-[2] tracking-wide pt-0.5">
@@ -207,7 +133,7 @@ export default function GiftTicketPage() {
                   </p>
                 </li>
                 <li className="flex gap-4">
-                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gold/10 text-gold text-xs flex items-center justify-center font-medium">
+                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gold/10 text-karekusa text-xs flex items-center justify-center font-medium">
                     3
                   </span>
                   <p className="text-sm text-haicha leading-[2] tracking-wide pt-0.5">
@@ -215,7 +141,7 @@ export default function GiftTicketPage() {
                   </p>
                 </li>
               </ol>
-              <p className="text-xs text-haicha/60 mt-6">
+              <p className="text-xs text-haicha mt-6">
                 ※ 有効期限：ご購入日から6ヶ月後まで
               </p>
             </div>
@@ -228,14 +154,14 @@ export default function GiftTicketPage() {
                 贈られた方へ
               </h3>
               <p className="text-sm text-haicha leading-[2] tracking-wide mb-6">
-                チケットを受け取ったら、LINE公式アカウントまたはInstagram DMからお問い合わせいただき、体験日時をご予約ください。
+                ギフト券をお持ちの方は、LINE公式アカウントまたはInstagramのDMで、チケット情報とご希望の日時をお知らせください。
               </p>
               <div className="flex flex-wrap gap-3">
                 <a
-                  href="https://lin.ee/ihDBxM8"
+                  href={lineAccount.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 bg-[#06C755] hover:bg-[#05b04c] text-white px-5 py-3 text-xs tracking-[0.15em] transition-all duration-500"
+                  className="inline-flex min-h-11 items-center gap-2 bg-[#06C755] hover:bg-[#05b04c] text-sumi px-5 py-3 text-xs tracking-[0.15em] transition-all duration-500"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314" />
@@ -402,16 +328,12 @@ export default function GiftTicketPage() {
               大切な方に、焙煎体験を贈る
             </h2>
             <p className="text-white/60 text-sm leading-[2] tracking-wide mb-10">
-              電子チケットだから、すぐに届けられます。
+              電子チケットを受け取った方は、LINEまたはInstagramのDMから体験をご予約いただけます。
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <motion.button
-                onClick={addToCart}
-                whileTap={{ scale: 0.97 }}
-                className="inline-flex items-center justify-center gap-2 bg-gold/90 hover:bg-gold text-white px-8 py-4 text-xs tracking-[0.2em] transition-all duration-500"
-              >
-                カートに入れる（¥8,800）
-              </motion.button>
+              <a href="#gift-purchase" className="inline-flex min-h-11 items-center justify-center bg-gold px-8 py-4 text-xs tracking-[0.2em] text-sumi hover:bg-gold-dark">
+                購入方法を確認する
+              </a>
               <Link
                 href="/shop"
                 className="inline-flex items-center justify-center gap-2 border border-white/30 text-white/80 hover:text-white hover:border-white/50 px-8 py-4 text-xs tracking-[0.2em] transition-all duration-500"

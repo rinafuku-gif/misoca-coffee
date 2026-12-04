@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { CoffeeStandLink } from "@/features/stand/components/CoffeeStandLink";
+import { shareMetadata } from "@/shared/seo/share-metadata";
 import { PageHero } from "@/shared/ui/PageHero";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 import content from "@content/pages/access.json";
 import { locationEntities, siteOrigin, structuredDataJson } from "@/shared/seo/site-entities";
 
+const social = shareMetadata({ ...content.seo, image: content.hero.image });
+
 export const metadata: Metadata = {
-  title: content.seo.title,
-  description: content.seo.description,
+  ...social,
+  openGraph: { ...social.openGraph, url: `${siteOrigin}/access` },
   alternates: { canonical: `${siteOrigin}/access` },
-  openGraph: { title: content.seo.title, description: content.seo.description, url: `${siteOrigin}/access` },
 };
 
 export default function AccessPage() {

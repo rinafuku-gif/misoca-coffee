@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
+import { shareMetadata } from "@/shared/seo/share-metadata";
 import { PageHero } from "@/shared/ui/PageHero";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 import { StandCalendar } from "@/features/stand/components/StandCalendar";
 import content from "@content/pages/stand.json";
 import { locationEntities, siteOrigin, structuredDataJson } from "@/shared/seo/site-entities";
 
+const social = shareMetadata({ ...content.seo, image: content.hero.image });
+
 export const metadata: Metadata = {
-  title: content.seo.title,
-  description: content.seo.description,
+  ...social,
+  openGraph: { ...social.openGraph, url: `${siteOrigin}/stand` },
   alternates: { canonical: `${siteOrigin}/stand` },
-  openGraph: { title: content.seo.title, description: content.seo.description, url: `${siteOrigin}/stand` },
 };
 
 export default function StandPage() {

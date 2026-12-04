@@ -38,7 +38,8 @@ describe("Instagram は本店とコーヒースタンドの2つ、LINE も（202
     expect(read("src/app/page.tsx")).not.toContain("homeContent.instagram");
   });
   it("フッターの下の段: Instagram（本店・コーヒースタンド）と LINE 公式アカウント。どれも押せる高さ44px・文字で名前・新しいタブ", () => {
-    const html = renderToStaticMarkup(<Footer />);
+    const footer = renderToStaticMarkup(<Footer />);
+    const html = /<nav aria-label="SNS・LINE"[^>]*>(.*?)<\/nav>/.exec(footer)?.[1] ?? "";
     for (const href of ["https://www.instagram.com/misoca_coffee/", "https://www.instagram.com/misoca_coffeestand", "https://lin.ee/ihDBxM8"]) {
       const link = anchors(html).filter(a => a.includes(`href="${href}"`) && a.includes("min-h-11"));
       expect(link, href).toHaveLength(1);

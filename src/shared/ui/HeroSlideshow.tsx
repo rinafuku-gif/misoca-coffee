@@ -134,10 +134,10 @@ export function HeroSlideshow() {
               <button
                 key={i}
                 onClick={() => goToSlide(i)}
-                className="flex-1 group relative"
+                className="group relative flex min-h-11 flex-1 flex-col justify-end"
                 aria-label={`スライド ${i + 1}`}
               >
-                <div className="h-[2px] bg-white/20 overflow-hidden">
+                <div className="h-[2px] w-full overflow-hidden bg-white/20">
                   <motion.div
                     className="h-full bg-white/80"
                     initial={{ width: "0%" }}

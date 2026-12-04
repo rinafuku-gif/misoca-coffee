@@ -36,6 +36,10 @@ export default function BlogPage() {
     return () => { cancelled = true; };
   }, []);
 
+  const visibleCategories = categories.filter((category) =>
+    category === "すべて" || posts.some((post) => post.category === category)
+  );
+
   const filtered = activeCategory === "すべて"
     ? posts
     : posts.filter((p) => p.category === activeCategory);
@@ -51,13 +55,14 @@ export default function BlogPage() {
       <section className="py-24 md:py-32 overflow-hidden">
         <div className="max-w-6xl mx-auto px-4 md:px-8">
           {/* Categories */}
-          <ScrollReveal>
+          {visibleCategories.length > 1 && <ScrollReveal>
             <div className="flex flex-wrap gap-2 mb-16 justify-center">
-              {categories.map((cat) => (
+              {visibleCategories.map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setActiveCategory(cat)}
-                  className={`px-4 py-2 text-xs tracking-[0.1em] transition-all duration-300 ${
+                  aria-pressed={activeCategory === cat}
+                  className={`min-h-11 px-4 py-2 text-xs tracking-[0.1em] transition-all duration-300 ${
                     activeCategory === cat
                       ? "bg-konsumi text-white"
                       : "border border-usuzumi/30 text-haicha hover:border-karekusa hover:text-karekusa"
@@ -67,12 +72,12 @@ export default function BlogPage() {
                 </button>
               ))}
             </div>
-          </ScrollReveal>
+          </ScrollReveal>}
 
           {/* Posts */}
           {loadState !== "ready" || filtered.length === 0 ? (
             <p role="status" className="text-center text-haicha py-20">
-              {loadState === "loading" ? "記事を読み込んでいます。" : loadState === "error" ? "記事を取得できませんでした。時間をおいてページを開き直してください。" : "このカテゴリの公開記事はまだありません。"}
+              {loadState === "loading" ? "記事を読み込んでいます。" : loadState === "error" ? "記事を取得できませんでした。時間をおいてページを開き直してください。" : "公開記事はまだありません。"}
             </p>
           ) : (
             <div className="grid md:grid-cols-3 gap-10">
@@ -110,7 +115,7 @@ export default function BlogPage() {
                           {post.excerpt}
                         </p>
                       )}
-                      <p className="text-xs text-haicha/60">{formatDate(post.date)}</p>
+                      <p className="text-xs text-haicha">{formatDate(post.date)}</p>
                     </div>
                   </article>
                   </Link>

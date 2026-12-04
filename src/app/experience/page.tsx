@@ -57,10 +57,10 @@ export default function ExperiencePage() {
             {/* Personal Plan */}
             <ScrollReveal direction="left">
               <div className="bg-white rounded-sm p-10 md:p-12 text-center shadow-sm h-full ring-1 ring-gold/40 relative">
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gold text-white text-[10px] tracking-[0.2em] px-4 py-1.5 rounded-full uppercase">
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gold text-sumi text-xs tracking-[0.2em] px-4 py-1.5 rounded-full uppercase">
                   {pricing.personalPlan.badge}
                 </span>
-                <p className="text-[10px] tracking-[0.5em] text-gold font-medium mb-3 mt-2 uppercase">
+                <p className="text-xs tracking-[0.5em] text-karekusa font-medium mb-3 mt-2 uppercase">
                   {pricing.personalPlan.eyebrow}
                 </p>
                 <h3 className="font-serif text-xl text-konsumi mb-6">
@@ -90,7 +90,7 @@ export default function ExperiencePage() {
             {/* Group Plan */}
             <ScrollReveal direction="right">
               <div className="bg-white rounded-sm p-10 md:p-12 text-center shadow-sm h-full">
-                <p className="text-[10px] tracking-[0.5em] text-gold font-medium mb-3 mt-5 uppercase">
+                <p className="text-xs tracking-[0.5em] text-karekusa font-medium mb-3 mt-5 uppercase">
                   {pricing.groupPlan.eyebrow}
                 </p>
                 <h3 className="font-serif text-xl text-konsumi mb-6">
