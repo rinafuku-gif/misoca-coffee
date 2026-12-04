@@ -71,7 +71,7 @@ export function HeaderCtas({ pathname, variant, onNavigate }: { pathname: string
 }
 
 // Pages without dark hero images need the header to always show dark text
-const LIGHT_BG_PAGES = ["/shop", "/shop/gift-ticket", "/shop/hario-switch", "/shop/success"];
+const LIGHT_BG_PAGES = ["/shop", "/shop/gift-ticket", "/shop/hario-switch", "/shop/success", "/experience/cancel"];
 
 export function Header() {
   const pathname = usePathname();
