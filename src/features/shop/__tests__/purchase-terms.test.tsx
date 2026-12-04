@@ -6,12 +6,13 @@ import { PurchaseConditions, PurchaseLegalLinks, purchaseConditions } from "../c
 import { purchaserStatusSchema } from "../purchaser-status";
 import { showsShippingWindow } from "../receiving-method";
 import TokushohoPage from "@/app/tokushoho/page";
+import TermsPage from "@/app/terms/page";
 
 const read = (path: string) => readFileSync(resolve(path), "utf8");
 
 describe("購入の前に見せるお届けと返品の条件", () => {
   it("発送と返品の文は、公開している利用規約と一字も違わない", () => {
-    const terms = read("src/app/terms/page.tsx");
+    const terms = renderToStaticMarkup(<TermsPage />);
     for (const sentence of [purchaseConditions.shipping, purchaseConditions.customerReturn, purchaseConditions.defect]) {
       expect(terms).toContain(sentence);
     }
@@ -21,7 +22,7 @@ describe("購入の前に見せるお届けと返品の条件", () => {
     expect(legal).toContain("7日以内に発送");
     expect(purchaseConditions.shipping).toContain("7日以内に発送");
     expect(legal).toContain(purchaseConditions.contact);
-    expect(legal).toContain(purchaseConditions.paymentMethod);
+    expect(renderToStaticMarkup(<TokushohoPage />)).toContain(purchaseConditions.paymentMethod);
   });
   it("特定商取引法の表記は、メールアドレスの次に電話番号の行を置き、引き渡し時期を決めた文面で出す", () => {
     const html = renderToStaticMarkup(<TokushohoPage />);
@@ -37,10 +38,13 @@ describe("購入の前に見せるお届けと返品の条件", () => {
       ["コーヒーの送料", "全国一律 ¥370（Tシャツを含む商品小計 ¥5,000以上で送料無料）。上野原市内お届け・店頭受け取りは無料"],
       ["Tシャツの送料", "Tシャツはクリックポストで別送します。Tシャツを含む商品小計 ¥5,000以上で送料無料です。送料無料の条件に満たない場合、Tシャツの送料は全国一律 1枚につき ¥370です。"],
       ["お支払い方法", "クレジットカード（Stripe）"],
+      ["代金のお支払い時期", "クレジットカードは、Stripeの画面でお支払い手続きが完了したときに決済されます。"],
       ["商品の引き渡し時期", "ご注文をいただいてから焙煎するため、注文確定後7日以内に発送します。上野原市内お届けは7日以内にポストへお届けします。店頭受け取りは7日以内にご用意し、メールでお知らせしたあとの営業日にお渡しします"],
+      ["ギフトチケットのお渡し・有効期限", "電子チケットの情報は購入完了後にご購入者へメールでご案内します。有効期限はご購入日から6か月後までです。現在の購入方法やメールのお届け時期は、ご購入前にお問い合わせください。"],
+      ["焙煎体験の提供時期", "ご予約が確定した日時に体験をご提供します。"],
       ["焙煎・発送の日程がある商品", "焙煎・発送の日程のある商品は、表示した発送予定日または受取準備予定日を基準にお渡しします。"],
       ["店頭受け取りの場所", "見晴亭（〒409-0113 山梨県上野原市新田1053-3）。毎週水曜 8:00〜9:30／10:30〜16:00。営業日の最新情報は Instagram でご確認ください"],
-      ["返品・交換", "商品到着後7日以内にご連絡ください（店頭受け取りは、お受け取り後7日以内）"],
+      ["返品・交換", "商品の性質上、お客様都合による返品・交換はお受けできません。商品に不備があった場合は、到着後7日以内にご連絡ください。店頭受け取りの商品に不備があった場合は、お受け取り後7日以内にご連絡ください。"],
     ]);
     // 長いメールアドレスも、狭い画面で白い枠の中に折り返す。
     expect(html.match(/<dd class="text-sumi min-w-0 break-words">/g)).toHaveLength(rows.length);
