@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { siteOrigin } from "@/shared/site-origin";
 import { getStripe } from "@/shared/payments/stripe";
 import { getProducts } from "@/features/shop/notion";
 import {canPurchaseCatalogProduct} from '@/features/shop/product-schema';
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
     const baseUrl = (
       process.env.NEXT_PUBLIC_BASE_URL?.trim()
       || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}` : null)
-      || "https://misoca-coffee.vercel.app"
+      || siteOrigin
     ).replace(/\/$/, "");
 
     // サーバー側で正規価格を取得し、クライアントの価格は無視する
