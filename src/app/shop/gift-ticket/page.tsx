@@ -297,10 +297,6 @@ export default function GiftTicketPage() {
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="w-4 h-px bg-gold/50 flex-shrink-0 mt-3" />
-                  駅までの無料送迎あり
-                </li>
-                <li className="flex items-start gap-3">
-                  <span className="w-4 h-px bg-gold/50 flex-shrink-0 mt-3" />
                   無料駐車場あり
                 </li>
               </ul>

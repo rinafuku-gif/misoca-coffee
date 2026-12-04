@@ -146,7 +146,7 @@ export default function ShopCatalog() {
       <PageHero
         title="ONLINE SHOP"
         subtitle="焙煎したてをお届け"
-        description="焙煎3日以内のスペシャルティコーヒーを、ご自宅へ。"
+        description="焙煎日に焼いて、その日に発送。焼きたてのスペシャルティコーヒーをご自宅へ。"
         image="/images/experience/coffee-beans-close.jpg"
       />
 
@@ -458,7 +458,7 @@ export default function ShopCatalog() {
                 <p className="text-sm text-haicha leading-[2] tracking-wide mb-6">
                   築300年の古民家で、生豆の選別から焙煎、テイスティングまで。
                   特別な時間を大切な方へ贈れるギフトチケットです。
-                  2名様まで体験いただけます。
+                  1枚で2名様まで体験いただけます（3名以上は1名追加ごとに +¥4,400）。
                 </p>
                 <ul className="text-sm text-haicha space-y-2 mb-8">
                   <li className="flex items-center gap-3">

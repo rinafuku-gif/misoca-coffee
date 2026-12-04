@@ -102,8 +102,8 @@ export function ExperienceClientSections() {
               </h2>
               <p className="text-haicha leading-loose mb-12">
                 焙煎体験で気に入った豆を、オンラインショップから
-                ご注文いただけます。焙煎3日以内の新鮮な豆を
-                ご自宅へお届けします。
+                ご注文いただけます。焙煎日に合わせてまとめて焼き、
+                焼き上がったその日に発送します。
               </p>
               <Link
                 href="/shop"
