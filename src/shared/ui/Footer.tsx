@@ -15,6 +15,7 @@ const footerLinks = [
     title: "コーヒーを楽しむ",
     links: [
       { href: "/shop", label: "オンラインショップ" },
+      { href: "/shop/gift-ticket", label: "焙煎体験ギフトチケット" },
       { href: "/stand", label: "コーヒーが飲める場所" },
     ],
   },
@@ -82,7 +83,7 @@ export function Footer() {
               <p>
                 <a
                   href="mailto:misocacoffee@gmail.com"
-                  className="hover:text-white transition-colors duration-300"
+                  className="inline-flex min-h-11 items-center hover:text-white transition-colors duration-300"
                 >
                   misocacoffee@gmail.com
                 </a>
@@ -93,10 +94,10 @@ export function Footer() {
           {/* Nav Groups */}
           {footerLinks.map((group) => (
             <div key={group.title} className="lg:col-span-2">
-              <p className="text-xs font-medium tracking-[0.15em] uppercase text-white/50 mb-4">
+              <p className="text-xs font-medium tracking-[0.15em] uppercase text-ainezu mb-4">
                 {group.title}
               </p>
-              <ul className="space-y-2.5">
+              <ul className="space-y-1">
                 {group.links.map((link) => (
                   <li key={link.href}>
                     {link.href.startsWith("http") ? (
@@ -104,14 +105,14 @@ export function Footer() {
                         href={link.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-ainezu hover:text-white transition-colors duration-300"
+                        className="inline-flex min-h-11 items-center text-sm text-ainezu hover:text-white transition-colors duration-300"
                       >
                         {link.label}
                       </a>
                     ) : (
                       <Link
                         href={link.href}
-                        className="text-sm text-ainezu hover:text-white transition-colors duration-300"
+                        className="inline-flex min-h-11 items-center text-sm text-ainezu hover:text-white transition-colors duration-300"
                       >
                         {link.label}
                       </Link>
@@ -127,7 +128,7 @@ export function Footer() {
         </div>
 
         {/* Social links */}
-        <div className="mt-16 flex flex-wrap items-center gap-x-8 gap-y-1 border-t border-white/10 pt-8">
+        <nav aria-label="SNS・LINE" className="mt-16 flex flex-wrap items-center gap-x-8 gap-y-1 border-t border-white/10 pt-8">
           <a
             href="https://www.instagram.com/misoca_coffee/"
             target="_blank"
@@ -155,7 +156,7 @@ export function Footer() {
             <LineIcon className="w-5 h-5" />
             <span className="tracking-wide">{lineAccount.label}</span>
           </a>
-        </div>
+        </nav>
 
         {/* Divider pattern */}
         <div className="mt-10 flex items-center gap-4">
@@ -176,13 +177,13 @@ export function Footer() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="text-xs text-ainezu/60 hover:text-ainezu transition-colors duration-300"
+                  className="inline-flex min-h-11 items-center text-xs text-ainezu hover:text-white transition-colors duration-300"
                 >
                   {link.label}
                 </Link>
               ))}
             </div>
-            <p className="text-xs text-ainezu/50 tracking-wide">
+            <p className="text-xs text-ainezu tracking-wide">
               &copy; 2026 三十日珈琲 All rights reserved.
             </p>
           </div>

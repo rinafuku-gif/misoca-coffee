@@ -1,5 +1,6 @@
 import { siteOrigin } from "@/shared/site-origin";
 import type { Metadata } from "next";
+import Link from "next/link";
 import ShopCatalog from "@/features/shop/components/ShopCatalog";
 import { PurchasePanel } from "@/features/shop/components/PurchasePanel";
 import { WhyOnline } from "@/features/shop/components/WhyOnline";
@@ -30,5 +31,16 @@ export default function ShopPage() {
   // use the ledger-backed flow, never revive the legacy checkout/cart.
   // While paused, ShopCatalog itself places WhyOnline right before 配送について.
   // After reopening, the same section follows the purchase panel.
-  return SHOP_PAUSED ? <ShopCatalog /> : <><PurchasePanel shopRoot /><WhyOnline /></>;
+  return (
+    <>
+      {SHOP_PAUSED ? <ShopCatalog /> : <><PurchasePanel shopRoot /><WhyOnline /></>}
+      <section className="mx-auto max-w-5xl px-6 py-10 text-center">
+        <h2 className="font-serif text-lg text-konsumi">焙煎体験のギフトチケット</h2>
+        <p className="mt-2 text-sm text-haicha">電子チケットの贈り方と、お持ちの方のご予約方法をご案内します。</p>
+        <Link href="/shop/gift-ticket" className="mt-4 inline-flex min-h-11 items-center border border-karekusa/30 px-6 text-sm text-karekusa hover:bg-karekusa hover:text-white">
+          ギフトチケットを見る
+        </Link>
+      </section>
+    </>
+  );
 }

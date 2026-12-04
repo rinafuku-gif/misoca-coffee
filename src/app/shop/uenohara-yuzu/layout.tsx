@@ -14,11 +14,11 @@ export const metadata: Metadata = {
   alternates: { canonical: url },
   openGraph: {
     title: `${title} | 三十日珈琲`, description, url, type: "website", locale: "ja_JP",
-    images: [yuzuPagePhotos.pour.src],
+    images: [{ url: yuzuPagePhotos.cardFront.src, alt: yuzuPagePhotos.cardFront.alt, width: yuzuPagePhotos.cardFront.width, height: yuzuPagePhotos.cardFront.height }],
   },
   twitter: {
     card: "summary_large_image", title: `${title} | 三十日珈琲`, description,
-    images: [yuzuPagePhotos.pour.src],
+    images: [{ url: yuzuPagePhotos.cardFront.src, alt: yuzuPagePhotos.cardFront.alt }],
   },
 };
 
