@@ -1,7 +1,9 @@
+import { sharedTimeClient } from "./shared-time-client";
+import { hasOverlappingCalendarBooking, reconcileSharedTimeCalendar, sharedTimeSlot } from "./shared-time-calendar";
 import type { calendar_v3 } from "googleapis";
 import crypto from "crypto";
 import { getCalendarClient, getCalendarId } from "./calendar-client";
-import { calendarMonthBounds, calcGroupBookedGuests, checkoutStopTime, classifyEventType, toDateString, toTimeString } from "./calendar-slot-state";
+import { isSharedTimeStopped, calendarMonthBounds, calcGroupBookedGuests, checkoutStopTime, classifyEventType, toDateString, toTimeString } from "./calendar-slot-state";
 import type { ExperienceType } from "./slot-management-contract";
 
 // ---- 型定義 ----------------------------------------------------------------
@@ -79,7 +81,7 @@ export async function getAvailableSlots(
   for (const event of events) {
     const summary = event.summary ?? "";
     const eventId = event.id ?? "";
-    if (!eventId || checkoutStopTime(event) !== null) continue;
+    if (!eventId || isSharedTimeStopped(event) || checkoutStopTime(event) !== null) continue;
 
     const startDateTime = event.start?.dateTime ?? "";
     const endDateTime = event.end?.dateTime ?? "";
@@ -140,6 +142,7 @@ export class ReservationSlotConflict extends Error {
 }
 
 async function canUseSlot(event: calendar_v3.Schema$Event, allowStopped?: AllowStoppedCheckout) {
+  if (isSharedTimeStopped(event)) return false;
   const stopped = checkoutStopTime(event);
   if (stopped !== null) {
     if (allowStopped && !await allowStopped(stopped)) throw new IntakeStopped();
@@ -224,6 +227,22 @@ export async function bookSlot(eventId: string, info: ReservationInfo, allowStop
   }
 }
 
+async function settleOrdinaryShared(event: calendar_v3.Schema$Event, reference: string, action: "confirmed" | "released") {
+  const client = sharedTimeClient();
+  const slot = sharedTimeSlot(event);
+  if (!client || !slot) return;
+  const state = await client.action("read", slot, reference);
+  if (state !== null && await client.action(action, slot, reference) !== action) throw Error("SHARED_TIME_UNCONFIRMED");
+  const calendar = getCalendarClient();
+  const calendarId = getCalendarId();
+  const page = await calendar.events.list({ calendarId, timeMin: event.start!.dateTime!,
+    timeMax: event.end!.dateTime!, singleEvents: true, maxResults: 250 });
+  if (page.data.nextPageToken) throw Error("SHARED_TIME_CALENDAR_INCOMPLETE");
+  await reconcileSharedTimeCalendar(page.data.items ?? [], slot, client.blocked, async (eventId, etag, requestBody) => {
+    await calendar.events.patch({ calendarId, eventId, requestBody, sendUpdates: "none" }, { headers: { "If-Match": etag } });
+  });
+}
+
 async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped?: AllowStoppedCheckout): Promise<void> {
   const calendar = getCalendarClient();
   const calendarId = getCalendarId();
@@ -234,6 +253,19 @@ async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped
   const conditional = { headers: { "If-Match": event.etag } };
   const isOnsite = type === "出張焙煎体験";
   const isGroup = type === "グループ焙煎体験";
+  const shared = isOnsite ? null : sharedTimeClient();
+  const acquire = async () => {
+    if (!shared) return;
+    const slot = sharedTimeSlot(event);
+    if (!slot) throw new ReservationSlotConflict();
+    const overlap = await calendar.events.list({ calendarId, timeMin: event.start!.dateTime!,
+      timeMax: event.end!.dateTime!, singleEvents: true, maxResults: 250 });
+    if (overlap.data.nextPageToken) throw Error("SHARED_TIME_CALENDAR_INCOMPLETE");
+    if (hasOverlappingCalendarBooking(overlap.data.items ?? [], slot)) throw new ReservationSlotConflict();
+    const state = await shared.action("acquire", slot, info.cancellationToken);
+    if (state === "occupied" || state === "released") throw new ReservationSlotConflict();
+    if (state !== "held") throw Error("SHARED_TIME_UNCONFIRMED");
+  };
 
   if (isGroup) {
     // ---- グループ予約: 追記方式 ----
@@ -266,6 +298,7 @@ async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped
       `cancellationToken:${info.cancellationToken}`,
     ].join("\n");
 
+    await acquire();
     const paymentReference = info.paymentIntentId ? `\nstripePaymentIntentId:${info.paymentIntentId}` : "";
     await calendar.events.patch({
       calendarId,
@@ -275,6 +308,7 @@ async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped
         description: existingDescription + newBlock + paymentReference,
       },
     }, conditional);
+    if (shared) await settleOrdinaryShared(event, info.cancellationToken, "confirmed");
     return;
   }
 
@@ -350,11 +384,13 @@ async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped
     }
   }
 
+  await acquire();
   await calendar.events.patch({
     calendarId,
     eventId,
     requestBody: patchBody,
   }, conditional);
+  if (shared) await settleOrdinaryShared(event, info.cancellationToken, "confirmed");
 }
 
 export interface SlotDateTime {
@@ -412,6 +448,9 @@ export async function cancelSlot(
   const calendarId = getCalendarId();
 
   const response = await calendar.events.get({ calendarId, eventId });
+  const shared = sharedTimeClient() && sharedTimeSlot(response.data);
+  if (shared && !response.data.etag) throw Error("SHARED_TIME_CALENDAR_ETAG_REQUIRED");
+  const options = shared ? { headers: { "If-Match": response.data.etag! } } : undefined;
   const description = response.data.description ?? "";
   const summary = response.data.summary ?? "";
   const isGroup = summary.includes("グループ") || description.includes("グループ焙煎体験");
@@ -487,7 +526,9 @@ export async function cancelSlot(
         summary: buildGroupTitle(newBooked),
         description: trimmedLines,
       },
-    });
+    }, options);
+
+    await settleOrdinaryShared(response.data, cancellationToken, "released");
 
     // cancelledGuests は将来の拡張用に保持（現在は除去後の再計算で代用）
     void cancelledGuests;
@@ -550,7 +591,8 @@ export async function cancelSlot(
     calendarId,
     eventId,
     requestBody: patchBody,
-  });
+  }, options);
 
+  await settleOrdinaryShared(response.data, cancellationToken, "released");
   return { name, email, experienceType, date, startTime, paymentIntentId };
 }

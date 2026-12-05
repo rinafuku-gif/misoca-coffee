@@ -1,3 +1,5 @@
+import { sharedTimeClient } from "./shared-time-client";
+import { hasOverlappingCalendarBooking, reconcileSharedTimeCalendar, sharedTimeSlot } from "./shared-time-calendar";
 import type { calendar_v3 } from "googleapis";
 import { z } from "zod";
 import { bookingState, calendarMonthBounds, classifyEventType, slotTypeProperties, toDateString, toTimeString } from "./calendar-slot-state";
@@ -68,6 +70,21 @@ export function listGiftAvailableSlots(list: GiftCalendarEvents["list"], at = Da
 }
 
 export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, trial = false) {
+  const shared = () => trial ? null : sharedTimeClient();
+  async function settleShared(event: Event, input: Booking, action: "confirmed" | "released") {
+    const client = shared();
+    if (!client) return;
+    const slot = sharedTimeSlot(event);
+    if (!slot) throw Error("SHARED_TIME_INVALID_SLOT");
+    const current = await client.action("read", slot, input.bookingId);
+    // A booking created before rollout has no D1 claim.
+    if (current !== null && await client.action(action, slot, input.bookingId) !== action) {
+      throw Error("SHARED_TIME_UNCONFIRMED");
+    }
+    const from = new Date(Date.parse(slot.day + "T00:00:00+09:00") + slot.start * 60_000).toISOString();
+    const to = new Date(Date.parse(slot.day + "T00:00:00+09:00") + slot.end * 60_000).toISOString();
+    await reconcileSharedTimeCalendar(await events.list(from, to), slot, client.blocked, events.patch);
+  }
   const matchesTrial = (event: Event) => event.summary === giftCalendarTrial.title
     && event.extendedProperties?.private?.[giftCalendarTrial.property] === giftCalendarTrial.id
     && !event.recurringEventId && !event.attendees?.length;
@@ -94,6 +111,7 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
     if (!allowed(input)) return { state: "unknown" } as const;
     const next = await at(input.slot);
     if (!next || !isBooked(next, input)) return { state: "unknown" } as const;
+    await settleShared(next, input, "confirmed");
     if (input.previous && !same(input.previous, input.slot)) {
       const old = await at(input.previous);
       if (!old) return { state: "unknown" } as const;
@@ -101,6 +119,7 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
         if (!isBooked(old, input) || !old.id || !old.etag || !old.extendedProperties?.private?.[priorTitle]) return { state: "unknown" } as const;
         return { state: "release_required", old } as const;
       }
+      await settleShared(old, input, "released");
     }
     return { state: "confirmed" } as const;
   }
@@ -138,7 +157,7 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
       try {
         const event = await at(input.slot);
         if (!event?.id || !event.etag) return "unknown";
-        if (canceled(event)) return "canceled";
+        if (canceled(event)) { await settleShared(event, input, "released"); return "canceled"; }
         const properties = event.extendedProperties?.private;
         if (!isBooked(event, input) || !properties?.[priorTitle]) return "unknown";
         const typeKey = Object.keys(slotTypeProperties(type))[0];
@@ -148,7 +167,9 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
           await events.patch(event.id, event.etag, { summary: properties[priorTitle], extendedProperties: { private: clear } });
         } catch { /* A write may have succeeded even if the response was lost. */ }
         const verified = await at(input.slot);
-        return verified?.id === event.id && canceled(verified) ? "canceled" : "unknown";
+        if (verified?.id !== event.id || !canceled(verified)) return "unknown";
+        await settleShared(verified, input, "released");
+        return "canceled";
       } catch { return "unknown"; }
     },
     async cancelTrial(input: Booking): Promise<"canceled" | "unknown"> {
@@ -173,6 +194,16 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
         const old = moving && input.previous ? await at(input.previous) : null;
         if (moving && (!old?.id || !old.etag || !isBooked(old, input) || !old.extendedProperties?.private?.[priorTitle])) return "unknown";
         if (!next || !isOpen(next)) return next && isBooked(next, input) ? observe(input) : "unavailable";
+        const client = shared();
+        if (client) {
+          const slot = sharedTimeSlot(next);
+          if (!slot) return "unavailable";
+          const overlaps = await events.list(next.start!.dateTime!, next.end!.dateTime!);
+          if (hasOverlappingCalendarBooking(overlaps.filter(event => event.id !== old?.id), slot)) return "unavailable";
+          const state = await client.action("acquire", slot, input.bookingId);
+          if (state === "occupied" || state === "released") return "unavailable";
+          if (state !== "held") return "unknown";
+        }
         const slotProperties = slotTypeProperties(type);
         const typeKey = Object.keys(slotProperties)[0];
         try {
@@ -184,7 +215,7 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
             } },
           });
         } catch (error) {
-          return error instanceof GiftCalendarConflict ? "unavailable" : "unknown";
+          return error instanceof GiftCalendarConflict && !client ? "unavailable" : "unknown";
         }
         const verified = await at(input.slot);
         if (!verified || !isBooked(verified, input) || verified.id !== next.id) return "unknown";

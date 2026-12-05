@@ -4,6 +4,10 @@ import { experienceTypeSchema, type ExperienceType } from "./slot-management-con
 
 const typeProperty = "misocaExperienceType";
 export const stopProperty = "misocaIntakeStoppedAt";
+export const sharedTimeStopProperty = "misocaSharedTimeStopped";
+export const isSharedTimeStopped = (event: calendar_v3.Schema$Event) =>
+  event.extendedProperties?.private?.[sharedTimeStopProperty] === "1";
+
 const groupType: ExperienceType = "グループ焙煎体験";
 
 export const calendarTitles: Record<ExperienceType, string> = {
@@ -85,7 +89,7 @@ export function bookingState(event: calendar_v3.Schema$Event) {
   if (booked || status !== "予約可能" || event.attendees?.length) {
     return { type, state: "review", available: false, remaining } as const;
   }
-  return { type, state: checkoutStopTime(event) === null ? "open" : "stopped", available: true, remaining } as const;
+  return { type, state: checkoutStopTime(event) === null && !isSharedTimeStopped(event) ? "open" : "stopped", available: true, remaining } as const;
 }
 
 export function calendarMonthBounds(year: number, month: number) {
