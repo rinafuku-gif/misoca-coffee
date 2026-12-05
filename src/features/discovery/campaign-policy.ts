@@ -1,9 +1,23 @@
-const channels = new Set([
-  "line/message", "line/richmenu", "instagram/social-post", "instagram/social-story",
-  "instagram/profile", "email/email", "site/notice", "flyer/qr", "card/qr",
-]);
-const hyphenated = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const datedCampaign = /^[a-z0-9]+(?:-[a-z0-9]+)*-20\d{6}$/;
+const placements: Record<string, readonly string[]> = {
+  "line/message": [],
+  "line/richmenu": ["richmenu-shop", "richmenu-experience"],
+  "instagram/social-post": ["feed-1"],
+  "instagram/social-story": [],
+  "instagram/profile": [],
+  "email/email": ["booking-confirmation", "booking-reminder", "ticket"],
+  "site/notice": [],
+  "flyer/qr": ["qr-mise"],
+  "card/qr": [],
+};
+const topics = new Set(["roast-batch", "roasting-experience", "roasting-gift", "store-news", "seasonal-coffee"]);
+
+function allowedDatedCampaign(campaign: string): boolean {
+  const match = /^([a-z0-9-]+)-(20[0-9]{2})([0-9]{2})([0-9]{2})$/.exec(campaign);
+  if (!match || !topics.has(match[1])) return false;
+  const [, , year, month, day] = match;
+  const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === `${year}-${month}-${day}`;
+}
 
 export function approvedCampaignParams(query: URLSearchParams): URLSearchParams {
   const filtered = new URLSearchParams();
@@ -13,11 +27,13 @@ export function approvedCampaignParams(query: URLSearchParams): URLSearchParams 
   const medium = query.get("utm_medium");
   const campaign = query.get("utm_campaign");
   const content = query.get("utm_content");
-  if (!source || !medium || !campaign || !channels.has(source + "/" + medium) || campaign.length > 64) return filtered;
-  if (source === "instagram" && medium === "profile" ? campaign !== "always" : !datedCampaign.test(campaign)) return filtered;
+  if (!source || !medium || !campaign) return filtered;
+  const placement = source + "/" + medium;
+  if (!Object.hasOwn(placements, placement)) return filtered;
+  if (source === "instagram" && medium === "profile" ? campaign !== "always" : !allowedDatedCampaign(campaign)) return filtered;
   filtered.set("utm_source", source);
   filtered.set("utm_medium", medium);
   filtered.set("utm_campaign", campaign);
-  if (content && content.length <= 48 && hyphenated.test(content)) filtered.set("utm_content", content);
+  if (content && placements[placement].includes(content)) filtered.set("utm_content", content);
   return filtered;
 }
