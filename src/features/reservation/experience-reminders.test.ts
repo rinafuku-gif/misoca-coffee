@@ -138,7 +138,7 @@ describe("焙煎体験の予約者とリマインド", () => {
 
 describe("直接予約のカレンダー確認", () => {
   it("成立済みの直接予約だけを数え、ギフト・取消・重複を除く", async () => {
-    const { calendarBookings, directCalendarReminderBookings, previewDirectCalendarReminders } = await import("./calendar-bookings");
+    const { calendarBookings, directCalendarAttendance, directCalendarReminderBookings, previewDirectCalendarReminders } = await import("./calendar-bookings");
     const event = {
       id:"calendar-fixture", status:"confirmed", summary:"予約済み｜架空 予約者",
       updated:"2026-12-10T09:00:00+09:00",
@@ -153,6 +153,11 @@ describe("直接予約のカレンダー確認", () => {
     expect(calendarBookings(event)[0]?.maskedEmail).toBe("v…@example.invalid");
     const gift = {...event,id:"fixture-gift",extendedProperties:{private:{misocaRoastGiftBooking:"fixture"}}};
     expect(previewDirectCalendarReminders([event,event,gift,{...event,id:"fixture-cancel",status:"cancelled"}],week)).toBe(1);
+    const ended = Date.parse(event.end.dateTime);
+    const attendance = {email:"visitor@example.invalid",attendedAt:ended};
+    expect(directCalendarAttendance([event,gift,{...event,status:"cancelled"}],ended,ended+1)).toEqual([attendance]);
+    expect(directCalendarAttendance([event],ended-1,ended)).toEqual([]);
+
     expect(previewDirectCalendarReminders([{...event,updated:"2026-12-15T10:00:00+09:00"}],week)).toBe(0);
     expect(previewDirectCalendarReminders([{...event,updated:"2026-12-15T10:00:00+09:00"}],day)).toBe(1);
     const { createDirectReservationLine } = await import("./direct-reservation-line");

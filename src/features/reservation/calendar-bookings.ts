@@ -140,3 +140,19 @@ export function customerCalendarActivity(events: readonly calendar_v3.Schema$Eve
   }
   return rows;
 }
+
+/** Finished, still-confirmed direct reservations are the Calendar attendance proxy. */
+export function directCalendarAttendance(events: readonly calendar_v3.Schema$Event[], from: number, to: number) {
+  return events.flatMap(event => {
+    const { type } = bookingState(event);
+    if ((type !== "プライベート焙煎体験" && type !== "グループ焙煎体験") ||
+        event.extendedProperties?.private?.misocaRoastGiftBooking ||
+        event.extendedProperties?.private?.misocaGiftCalendarTrial) return [];
+    const attendedAt = Date.parse(event.end?.dateTime ?? "");
+    if (!Number.isFinite(attendedAt) || attendedAt < from || attendedAt >= to) return [];
+    return confirmedCalendarContacts(event).flatMap(person => {
+      const contact = experienceBookingContact.safeParse({realName:person.name,email:person.email});
+      return contact.success ? [{ email: contact.data.email.trim().toLowerCase(), attendedAt }] : [];
+    });
+  });
+}

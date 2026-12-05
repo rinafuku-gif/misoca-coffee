@@ -1,5 +1,7 @@
 import { analyticsGroups } from "@/features/discovery/site-analytics-dimensions";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { getCalendarClient, getCalendarId } from "@/features/reservation/calendar-client";
+import { directCalendarAttendance } from "@/features/reservation/calendar-bookings";
 import { z } from "zod";
 import { exchangeSiteAnalyticsAccess } from "@/features/discovery/google-analytics-federation";
 import { createSiteAnalyticsReader } from "@/features/discovery/site-analytics-reader";
@@ -12,6 +14,7 @@ const requestSchema = z.object({
   from: z.iso.date(),
   to: z.iso.date(),
   group: z.enum(analyticsGroups),
+  includeAttendance: z.literal(true).optional(),
   proof: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 const json = (data: object, status = 200) => Response.json(data, { status, headers: {
@@ -34,8 +37,8 @@ export async function POST(request: Request) {
   } catch { return json({ error: "INVALID_REQUEST" }, 400); }
   const parsed = requestSchema.safeParse(raw);
   if (!parsed.success) return json({ error: "INVALID_REQUEST" }, 400);
-  const { from, to, group, at, proof } = parsed.data;
-  const signed = createHmac("sha256", key).update(JSON.stringify(["misoca:site-analytics:v1", at, from, to, group])).digest();
+  const { from, to, group, at, proof, includeAttendance } = parsed.data;
+  const signed = createHmac("sha256", key).update(JSON.stringify([includeAttendance ? "misoca:site-analytics:v2" : "misoca:site-analytics:v1", at, from, to, group])).digest();
   const now = Date.now();
   if (at < now - 30_000 || at > now + 5000 || !timingSafeEqual(signed, Buffer.from(proof, "hex"))) {
     return json({ error: "DENIED" }, 403);
@@ -44,11 +47,46 @@ export async function POST(request: Request) {
   if (toAt < fromAt || toAt - fromAt > 92 * 86_400_000 || toAt > now + 86_400_000) {
     return json({ error: "INVALID_REQUEST" }, 400);
   }
+  if (!includeAttendance || group !== "overview") {
+    const ga = await readReport(request, from, to, group);
+    return json(ga, ga.state === "connected" ? 200 : 503);
+  }
+  const [attendance, ga] = await Promise.all([
+    group === "overview" ? readDirectAttendance(from, to, now, key).catch(() => null) : null,
+    readReport(request, from, to, group),
+  ]);
+  return json({ ...ga, attendance }, ga.state === "connected" || attendance !== null ? 200 : 503);
+}
+
+async function readDirectAttendance(from: string, to: string, now: number, key: string) {
+  const start = Date.parse(from + "T00:00:00+09:00");
+  const end = Math.min(now, Date.parse(to + "T00:00:00+09:00") + 86_400_000);
+  if (end <= start) return [];
+  const calendar = getCalendarClient();
+  const rows = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 8; page++) {
+    const { data } = await calendar.events.list({
+      calendarId: getCalendarId(), singleEvents: true, maxResults: 250, pageToken,
+      timeMin: new Date(start).toISOString(), timeMax: new Date(end).toISOString(),
+    }, { timeout: 3500, retry: false });
+    for (const { email, attendedAt } of directCalendarAttendance(data.items ?? [], start, end)) {
+      const match = createHmac("sha256", key).update("misoca:attendee:v1\0" + email).digest("hex");
+      rows.push({ match, attendedAt });
+    }
+    if (rows.length > 10000) return null;
+    pageToken = data.nextPageToken ?? undefined;
+    if (!pageToken) return rows;
+  }
+  return null;
+}
+
+async function readReport(request: Request, from: string, to: string, group: typeof analyticsGroups[number]) {
   const oidc = request.headers.get("x-vercel-oidc-token");
-  if (!oidc) return json({ state: "disconnected" }, 503);
+  if (!oidc) return { state: "disconnected" };
   try {
     const read = createSiteAnalyticsReader(() => exchangeSiteAnalyticsAccess(oidc));
     const values = await read({ startDate: from, endDate: to }, group);
-    return json({ state: "connected", ...values });
-  } catch { return json({ state: "disconnected" }, 503); }
+    return { state: "connected", ...values };
+  } catch { return { state: "disconnected" }; }
 }
