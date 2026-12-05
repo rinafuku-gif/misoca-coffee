@@ -1,3 +1,4 @@
+import { sharedTimeClient } from "./shared-time-client";
 import { createHash } from "node:crypto";
 import type { calendar_v3 } from "googleapis";
 import { calendarBookings } from "./calendar-bookings";
@@ -72,7 +73,14 @@ export async function createAdminSlot(slot: CreateSlot, now = Date.now()) {
     const row = toAdminSlot(other, now);
     if (!row || row.status === "stopped" || other.id === eventId) continue;
     if (Date.parse(other.start!.dateTime!) < Date.parse(end) && Date.parse(other.end!.dateTime!) > Date.parse(start)) {
-      throw new SlotManagementError(409);
+      const complementary = row.status === "open" && row.day === slot.day && row.start === slot.start && row.end === slot.end
+        && ((slot.type === "グループ焙煎体験" && row.type === "プライベート焙煎体験")
+          || (slot.type === "プライベート焙煎体験" && row.type === "グループ焙煎体験"));
+      const shared = complementary ? sharedTimeClient() : null;
+      if (!shared) throw new SlotManagementError(409);
+      const minute = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+      if (await shared.blocked({ eventId, day: slot.day, start: minute(slot.start), end: minute(slot.end),
+        kind: slot.type === "グループ焙煎体験" ? "group" : "private" })) throw new SlotManagementError(409);
     }
   }
 
