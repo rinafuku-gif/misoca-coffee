@@ -20,7 +20,10 @@ export type ConfirmedAnalytics = z.input<typeof confirmedAnalyticsSchema>;
 
 /** The store must make the claim atomic across processes. On an ambiguous
  * transport failure the claim stays held, so an accepted event cannot replay. */
-type ReceiptStore = { claimOnce: (id: string) => Promise<boolean> };
+type ReceiptStore = {
+  claimOnce: (id: string) => Promise<boolean>;
+  mark?: (id: string, outcome: "accepted" | "unconfirmed") => Promise<void>;
+};
 
 export function createConfirmedAnalyticsSender(config: {
   measurementId: string;
@@ -45,6 +48,7 @@ export function createConfirmedAnalyticsSender(config: {
         item_id: line.itemId, price: line.unitPrice, quantity: line.quantity,
       })) }
       : { event_id: id, booking_channel: event.channel };
+    let outcome: "accepted" | "unconfirmed" = "unconfirmed";
     try {
       const response = await send(endpoint, {
         method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(5000),
@@ -53,9 +57,9 @@ export function createConfirmedAnalyticsSender(config: {
           name: event.name, params: { ...params, session_id: event.sessionId, engagement_time_msec: 1 },
         }] }),
       });
-      return response.ok ? "accepted" : "unconfirmed";
-    } catch {
-      return "unconfirmed";
-    }
+      if (response.ok) outcome = "accepted";
+    } catch { /* The receipt remains claimed after an unknown delivery result. */ }
+    if (config.receipts.mark) await config.receipts.mark(id, outcome).catch(() => {});
+    return outcome;
   };
 }

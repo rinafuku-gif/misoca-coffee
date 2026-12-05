@@ -25,6 +25,14 @@ export async function reportConfirmedAnalytics(event: ConfirmedAnalytics) {
         if (response.status===409) return false;
         throw Error("RECEIPT_UNAVAILABLE");
       },
+      async mark(receipt,outcome) {
+        const response = await fetch(address,{
+          method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(2000),
+          headers:{authorization:"Bearer "+referenceKey,"content-type":"application/json"},
+          body:JSON.stringify({receipt,outcome}),
+        });
+        void response.body?.cancel().catch(()=>{});
+      },
     }});
     return await send(event);
   } catch {return "unavailable";}
