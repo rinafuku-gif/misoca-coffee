@@ -1,3 +1,4 @@
+import { previousSiteOrigin, siteOrigin } from "@/shared/site-origin";
 import { directReservationRef } from "@/features/reservation/calendar-bookings";
 import { preparationLink } from "@/features/reservation/experience-preparation-link";
 import { giftCalendarTrial } from "@/features/reservation/gift-calendar";
@@ -139,7 +140,8 @@ export async function POST(request: NextRequest) {
   function preparationUrl(reference: string, day: string, time: string) {
     if (experienceType === "出張焙煎体験") return undefined;
     const key = process.env.MISOCA_PURCHASE_SERVER_KEY;
-    const origin = process.env.MISOCA_PURCHASE_SITE_ORIGIN;
+    const configuredOrigin = process.env.MISOCA_PURCHASE_SITE_ORIGIN;
+    const origin = configuredOrigin === previousSiteOrigin ? siteOrigin : configuredOrigin;
     const startsAt = Date.parse(`${day}T${time}:00+09:00`);
     if (!key || !origin || !Number.isFinite(startsAt) || startsAt <= Date.now()) return undefined;
     try {

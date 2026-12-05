@@ -54,3 +54,13 @@ it("refuses direct answers when the booked party no longer exists", async () => 
   expect((await call(token)).status).toBe(404);
   expect(send).not.toHaveBeenCalled();
 });
+
+it("accepts the production site's same-origin requests when the previous host remains configured", async () => {
+  vi.stubEnv("MISOCA_PURCHASE_SITE_ORIGIN","https://misoca-coffee.vercel.app");
+  const response = await POST(new Request("https://misocacoffee.com/api/reservation/preparation", {
+    method:"POST",headers:{origin:"https://misocacoffee.com","content-type":"application/json"},
+    body:JSON.stringify({token:"x".repeat(90),answers}),
+  }));
+  expect(response.status).toBe(404);
+  expect(send).not.toHaveBeenCalled();
+});

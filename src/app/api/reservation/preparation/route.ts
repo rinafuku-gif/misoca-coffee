@@ -1,3 +1,4 @@
+import { previousSiteOrigin, siteOrigin } from "@/shared/site-origin";
 import { z } from "zod";
 import { getCalendarClient, getCalendarId } from "@/features/reservation/calendar-client";
 import { isCurrentPreparationReservation } from "@/features/reservation/calendar-bookings";
@@ -15,11 +16,15 @@ const reply = (status: number, data: object = {}) => Response.json(data, { statu
 }});
 
 export async function POST(request: Request) {
-  const origin = process.env.MISOCA_PURCHASE_SITE_ORIGIN;
+  const configuredOrigin = process.env.MISOCA_PURCHASE_SITE_ORIGIN;
+  const requestOrigin = new URL(request.url).origin;
+  const productionOrigins = [siteOrigin, previousSiteOrigin];
+  const origin = configuredOrigin && productionOrigins.includes(configuredOrigin) && productionOrigins.includes(requestOrigin)
+    ? requestOrigin : configuredOrigin;
   const backend = process.env.MISOCA_PURCHASE_BACKEND_ORIGIN;
   const key = process.env.MISOCA_PURCHASE_SERVER_KEY;
   if (!origin || !backend || !key) return reply(503);
-  if (request.headers.get("origin") !== origin || new URL(request.url).origin !== origin
+  if (request.headers.get("origin") !== origin || requestOrigin !== origin
       || request.headers.get("sec-fetch-site") === "cross-site") return reply(403);
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return reply(415);
   let raw: unknown;

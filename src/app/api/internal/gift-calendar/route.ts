@@ -1,3 +1,4 @@
+import { previousSiteOrigin, siteOrigin } from "@/shared/site-origin";
 import { dueExperienceReminder, experienceReminderCopy } from "@/features/reservation/experience-reminders";
 import { preparationLink } from "@/features/reservation/experience-preparation-link";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -91,7 +92,8 @@ export async function POST(request: Request) {
         return page.data.items ?? [];
       }));
       const events = days.flat();
-      const origin = process.env.MISOCA_PURCHASE_SITE_ORIGIN;
+      const configuredOrigin = process.env.MISOCA_PURCHASE_SITE_ORIGIN;
+      const origin = configuredOrigin === previousSiteOrigin ? siteOrigin : configuredOrigin;
       const backend = process.env.MISOCA_PURCHASE_BACKEND_ORIGIN;
       const key = process.env.MISOCA_PURCHASE_SERVER_KEY;
       if (!origin || !backend || !configured(key) || !key) return json({due:previewDirectCalendarReminders(events,command.at)});
