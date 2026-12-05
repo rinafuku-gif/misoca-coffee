@@ -73,12 +73,6 @@ export default function GiftTicketPage() {
               <p className="mb-5 text-sm text-haicha">{giftCancellationCopy}</p>
               <GiftAvailability />
 
-              <Link
-                href="/shop"
-                className="flex min-h-11 items-center justify-center text-xs text-haicha hover:text-karekusa tracking-wide transition-colors"
-              >
-                お買い物を続ける
-              </Link>
             </ScrollReveal>
           </div>
         </div>

@@ -615,6 +615,8 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
               </label>
               <GiftCardSuggestions suggest={suggestGiftCard} select={giftCard=>changeForm(current=>({...current,giftCard}))} />
             </fieldset>}
+          {giftInCart && !giftOnly && !needsGiftCheckout && method !== "store_pickup" &&
+            <p className="text-sm text-haicha">配送先はお届けする商品に使います。ギフト券のお届け先は、下でメールを指定してください。</p>}
           {giftInCart && giftAvailable && !needsGiftCheckout && <GiftDeliveryFields draft={giftDraft} invalid={submitted && gift === null} disabled={busy} change={setGiftDraft} suggest={giftCards ? suggestGiftCard : undefined} />}
           {currentQuotation?.roastBatch && <p className="bg-tsuchikabe p-3 text-sm">
             焙煎日 {batchDateText(currentQuotation.roastBatch.roastDate)} ／ {quotedMethod === "shipping" ? "発送予定日" : "受取準備予定日"} {batchDateText(currentQuotation.roastBatch.shipDate)}

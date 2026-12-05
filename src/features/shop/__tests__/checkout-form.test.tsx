@@ -69,6 +69,13 @@ describe("サーバーへ渡す form（CHECKOUT-FORM-WIRE.md §1–2 のとお�
     expect(gift.delivery).toEqual({ sameAsBuyer: false, name: "架空 太郎", phone: "03-0000-0000", postalCode: "4090113", prefecture: "山梨県", city: "上野原市", line1: "新田1-2", line2: "" });
     expect(gift.sender).toBe("shop");
   });
+  it("混合注文は豆の住所と電子チケットのメールを別々に送る", () => {
+    const email = { destination: "recipient" as const, recipientEmail: "receiver@example.invalid" };
+    const mixed = checkoutFormWire(filled, "shipping", email, false);
+    expect(mixed.delivery?.postalCode).toBe("4090113");
+    expect(mixed.gift).toEqual(email);
+    expect(checkoutFormWire(filled, "shipping", email, true).delivery).toBeNull();
+  });
   it("店頭受け取り: delivery は null、sender なし", () => {
     const pickup = checkoutFormWire(filled, "store_pickup");
     expect(pickup.delivery).toBeNull(); expect(pickup).not.toHaveProperty("sender");
