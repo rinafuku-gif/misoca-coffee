@@ -6,12 +6,13 @@ const address = z.string().trim().max(254).refine(value => z.email().safeParse(v
 const details = { recipientName: recipient.optional(), message: message.optional() };
 export const giftDeliverySchema = z.discriminatedUnion("destination", [
   z.object({ ...details, destination: z.literal("buyer") }).strict(),
+  z.object({ ...details, destination: z.literal("purchaser-link") }).strict(),
   z.object({ ...details, destination: z.literal("recipient"), recipientEmail: address }).strict(),
 ]);
 export type GiftDelivery = z.infer<typeof giftDeliverySchema>;
 
 export type GiftDeliveryDraft = { destination: GiftDelivery["destination"]; email: string; confirmEmail: string; name: string; message: string };
-export const emptyGiftDelivery: GiftDeliveryDraft = { destination: "buyer", email: "", confirmEmail: "", name: "", message: "" };
+export const emptyGiftDelivery: GiftDeliveryDraft = { destination: "purchaser-link", email: "", confirmEmail: "", name: "", message: "" };
 
 export function giftDeliveryWire(draft: GiftDeliveryDraft) {
   const email = draft.email.trim();

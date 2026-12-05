@@ -32,6 +32,25 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
   const [lineTrialAllowed,setLineTrialAllowed] = useState(false);
   const [lineBusy, setLineBusy] = useState(false);
   const [changeChoice,setChangeChoice] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [proxy, setProxy] = useState<"" | "purchaser" | "attendee">("");
+
+  async function issueGift(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token.current || transferBusy) return;
+    const fields = new FormData(event.currentTarget);
+    setTransferBusy(true);
+    setNotice("");
+    try {
+      const reply = await postPurchase("gift-handoff", { action:"issue", ticket:token.current,
+        sender:fields.get("sender"), message:fields.get("message") });
+      const link = giftTokenSchema.safeParse(reply.body?.link);
+      if (!reply.ok || !link.success) throw Error("GIFT_HANDOFF_UNAVAILABLE");
+      setShareUrl(new URL("/shop/gift-ticket/use#gift=" + link.data, location.origin).href);
+    } catch { setNotice("贈るリンクを発行できませんでした。券の状態を確認してください。"); }
+    finally { setTransferBusy(false); }
+  }
   async function changeBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const selected = ticket?.changeSlots?.[Number(changeChoice)];
@@ -100,14 +119,17 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
     const preference = selected ? { kind: "slot", slot: selected } : {
       kind: "preferred", days: ["day1", "day2", "day3"].map(key => String(values.get(key) ?? "")).filter(Boolean),
     };
-    const contact = experienceBookingContact.safeParse({ realName: values.get("realName"), email: values.get("email") });
+    const contact = experienceBookingContact.safeParse({
+      realName: values.get("realName"),
+      email: proxy === "purchaser" ? "purchaser@example.invalid" : values.get("email"),
+    });
     if (!pending.current && !contact.success) {
       setNotice("予約される方の氏名とメールアドレスを入力してください。");
       return;
     }
     const draft = pending.current
       ? giftRequestSchema.safeParse(pending.current)
-      : giftRequestSchema.safeParse({ action: "request", token: token.current, requestId: crypto.randomUUID(), guests, preference, contact: contact.data });
+      : giftRequestSchema.safeParse({ action: "request", token: token.current, requestId: crypto.randomUUID(), guests, preference, contact: contact.data, ...(proxy ? { proxy } : {}) });
     if (!draft.success || draft.data.action !== "request") {
       setNotice("候補を1つ選ぶか、希望日を重複しないように1〜3日入れてください。");
       return;
@@ -148,15 +170,39 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
       {!initialToken && ticket.state === "confirmed" && token.current && (process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" || lineTrialAllowed) &&
         <a className={purchaseUi.secondary} href={"https://liff.line.me/2013008894-eY4RKeNu#ticket="+token.current}>引換済みの予約をLINEで確認する</a>}
       <button type="button" className={`${purchaseUi.secondary} mb-6 print:hidden`} onClick={() => window.print()}>チケットを印刷する</button>
+      {ticket.canGift && <details className="mb-6 space-y-3 print:hidden">
+        <summary className="cursor-pointer font-medium">ギフトとして贈る</summary>
+        <form className="space-y-3" onSubmit={issueGift}>
+          <label className="block">贈り主のお名前<input name="sender" required maxLength={40} className={field} /></label>
+          <label className="block">ひとこと<textarea name="message" maxLength={300} className={field} /></label>
+          <button type="submit" disabled={transferBusy} className={purchaseUi.secondary}>{shareUrl ? "新しいリンクを発行する" : "贈る用のリンクを発行する"}</button>
+        </form>
+        {shareUrl && <div className="space-y-2">
+          <label className="block">贈る用のリンク<input readOnly value={shareUrl} className={field} /></label>
+          <button type="button" className={purchaseUi.secondary} onClick={() => void navigator.clipboard.writeText(shareUrl)
+            .then(() => setNotice("リンクをコピーしました。"), () => setNotice("リンク欄からコピーしてください。"))}>リンクをコピー</button>
+          <p>受け取られた券は購入者の画面から予約できなくなります。再発行すると前のリンクは無効になります。</p>
+        </div>}
+      </details>}
       {ticket.state === "open" && <form className="space-y-4 print:hidden" onSubmit={request}>
         <h2 className="font-serif text-lg text-konsumi">日程を申し込む</h2>
         <fieldset disabled={busy || pending.current !== null} className="space-y-3">
-          <label className="block">予約される方の氏名
+          {ticket.canGift && <label className="block">代理で予約する場合の連絡先
+            <select className={field} value={proxy} onChange={event => {
+              const value = event.currentTarget.value;
+              setProxy(value === "purchaser" || value === "attendee" ? value : "");
+            }}>
+              <option value="">通常の予約</option>
+              <option value="purchaser">購入者に案内を送る</option>
+              <option value="attendee">体験に来る方に案内を送る</option>
+            </select>
+          </label>}
+          <label className="block">{proxy ? "当日体験に来る方の氏名" : "予約される方の氏名"}
             <input className={field} name="realName" autoComplete="name" maxLength={120} required />
           </label>
-          <label className="block">予約される方のメールアドレス
+          {proxy !== "purchaser" && <label className="block">予約される方のメールアドレス
             <input className={field} name="email" type="email" autoComplete="email" maxLength={254} required />
-          </label>
+          </label>}
           {ticket.availability === "unknown" && <p>空き枠を取得できませんでした。希望日をお知らせください。</p>}
           {ticket.availability === "known" && !ticket.slots.length && <p>表示できる空き枠がありません。希望日をお知らせください。</p>}
           {ticket.slots.length > 0 && <label className="block">候補日時（日本時間）

@@ -9,7 +9,7 @@ import { giftTicketResponseSchema } from "../gift-ticket-contract";
 
 import { PRODUCT_CARD_HEADER, productCardSettingsSchema } from "../product-card-settings";
 
-const paths = new Set(["catalog", "quote", "checkout", "status", "cancel", "cancel-request", "gift-ticket", "gift-line-issue", "gift-line-claim"].map(action => `/api/ec/purchase/${action}`));
+const paths = new Set(["catalog", "quote", "checkout", "status", "cancel", "cancel-request", "gift-ticket", "gift-line-issue", "gift-line-claim", "gift-handoff"].map(action => `/api/ec/purchase/${action}`));
 export const PURCHASE_WEBHOOK_PATH = "/api/ec/webhook";
 const privateHeaders = { "cache-control": "no-store, private", "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow" };
@@ -77,6 +77,11 @@ const schemas = {
   status: z.object({ status: purchaserStatusSchema }).strict(), cancel: purchaseCancellationResultSchema, "cancel-request": cancelRequest,
   "gift-ticket": giftTicketResponseSchema,
   "gift-line-claim": z.object({ linked: z.literal(true), ticket: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict(),
+  "gift-handoff": z.discriminatedUnion("state", [
+    z.object({state:z.literal("issued"),link:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),
+    z.object({state:z.literal("available"),sender:z.string().max(40),message:z.string().max(300)}).strict(),
+    z.object({state:z.literal("accepted"),ticket:z.string().regex(/^[a-f0-9]{64}$/)}).strict(),
+  ]),
   "gift-line-issue": z.object({ challenge: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
   webhook: z.object({ received: z.literal(true), duplicate: z.boolean().optional(), ignored: z.boolean().optional(),
     quarantined: z.boolean().optional(), reviewRequired: z.boolean().optional() }).strict(),

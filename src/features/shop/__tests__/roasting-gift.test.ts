@@ -27,7 +27,7 @@ describe("焙煎体験ギフトの購入入口", () => {
     expect(validateCheckoutForm(form, "shipping", true)).toEqual({});
     expect(validateCheckoutForm(form, "shipping")).toHaveProperty("postalCode");
     expect(giftDeliveryWire({ ...emptyGiftDelivery, destination: "recipient", email: "gift@example.invalid", confirmEmail: "wrong@example.invalid" })).toBeNull();
-    expect(giftDeliveryWire({ ...emptyGiftDelivery, email: "ignored@example.invalid" })).toEqual({ destination: "buyer" });
+    expect(giftDeliveryWire({ ...emptyGiftDelivery, email: "ignored@example.invalid" })).toEqual({ destination: "purchaser-link" });
   });
 
   it("券を計測から外し、申込期限とは別の日付を受け付け、応答への顧客情報の混入を拒む", () => {

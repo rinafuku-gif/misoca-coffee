@@ -20,7 +20,7 @@ import { addCatalogItemToCart, cartAddNotice } from "../purchase-session";
 import { readMoreCatalogPages } from "../purchase-catalog";
 import { cartSubtotal, drawerLines, quantityAfterAdd } from "../bean-cart";
 import { BeanCard, type BeanItem } from "./BeanCard";
-import { clearExperienceCartPurpose, readExperienceCartPurpose } from "../experience-cart-purpose";
+import { clearExperienceCartPurpose } from "../experience-cart-purpose";
 import { beanPurchaseRecommendations } from "../gift-purchase-recommendations";
 import { BeanDetailModal } from "./BeanDetailModal";
 import { batchClosesText, batchDateText, batchOrderName, beanGramsSchema, isBatchedBean, roastBatchSchema } from "../roast-batch";
@@ -143,14 +143,6 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
         if (!result.ok) throw new Error("CATALOG_UNAVAILABLE");
         let loaded = catalogSchema.parse(result.body);
         const search = window.location.search;
-        const experience = new URLSearchParams(search).get("experience");
-        const giftSku = loaded.roastingGiftSku;
-        const savedPurpose = giftSku && saved.cart.some(line => line.skuId === giftSku)
-          ? readExperienceCartPurpose(sessionStorage, giftSku) : undefined;
-        const giftPurpose = savedPurpose ?? (readShopItemKey(search) === "roasting-gift" ? experience : null);
-        if (live && !saved.attempt && giftPurpose === "gift") {
-          setGiftDraft({ ...emptyGiftDelivery, destination:"recipient" });
-        }
         const linked = shopRoot && !saved.attempt && !readShopItemAdd(search) ? readShopItemKey(search) : null;
         if (!shopRoot && new URLSearchParams(search).get("cart") === "1" && !saved.attempt && saved.cart.length) {
           loaded = await readMoreCatalogPages(loaded).catch(() => loaded);
@@ -664,7 +656,7 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
               <GiftCardSuggestions suggest={suggestGiftCard} select={giftCard=>changeForm(current=>({...current,giftCard}))} />
             </fieldset>}
           {giftInCart && !giftOnly && !needsGiftCheckout && method !== "store_pickup" &&
-            <p className="text-sm text-haicha">配送先はお届けする商品に使います。ギフト券のお届け先は、下でメールを指定してください。</p>}
+            <p className="text-sm text-haicha">配送先はお届けする商品に使います。チケットは購入者のメールアドレスに届きます。</p>}
           {giftInCart && giftAvailable && !needsGiftCheckout && <GiftDeliveryFields draft={giftDraft} invalid={submitted && gift === null} disabled={busy} change={setGiftDraft} suggest={giftCards ? suggestGiftCard : undefined} />}
           {currentQuotation?.roastBatch && <p className="bg-tsuchikabe p-3 text-sm">
             焙煎日 {batchDateText(currentQuotation.roastBatch.roastDate)} ／ {quotedMethod === "shipping" ? "発送予定日" : "受取準備予定日"} {batchDateText(currentQuotation.roastBatch.shipDate)}
