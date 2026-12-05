@@ -20,6 +20,7 @@ import { addCatalogItemToCart, cartAddNotice } from "../purchase-session";
 import { readMoreCatalogPages } from "../purchase-catalog";
 import { cartSubtotal, drawerLines, quantityAfterAdd } from "../bean-cart";
 import { BeanCard, type BeanItem } from "./BeanCard";
+import { clearExperienceCartPurpose, readExperienceCartPurpose } from "../experience-cart-purpose";
 import { beanPurchaseRecommendations } from "../gift-purchase-recommendations";
 import { BeanDetailModal } from "./BeanDetailModal";
 import { batchClosesText, batchDateText, batchOrderName, beanGramsSchema, isBatchedBean, roastBatchSchema } from "../roast-batch";
@@ -143,7 +144,11 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
         let loaded = catalogSchema.parse(result.body);
         const search = window.location.search;
         const experience = new URLSearchParams(search).get("experience");
-        if (live && !shopRoot && !saved.attempt && readShopItemKey(search) === "roasting-gift" && experience === "gift") {
+        const giftSku = loaded.roastingGiftSku;
+        const savedPurpose = giftSku && saved.cart.some(line => line.skuId === giftSku)
+          ? readExperienceCartPurpose(sessionStorage, giftSku) : undefined;
+        const giftPurpose = savedPurpose ?? (readShopItemKey(search) === "roasting-gift" ? experience : null);
+        if (live && !saved.attempt && giftPurpose === "gift") {
           setGiftDraft({ ...emptyGiftDelivery, destination:"recipient" });
         }
         const linked = shopRoot && !saved.attempt && !readShopItemAdd(search) ? readShopItemKey(search) : null;
@@ -222,6 +227,7 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
       const cart = session.cart.filter(l => l.skuId !== skuId); if (value > 0) cart.push({ skuId, quantity: value, ...(grams === undefined ? {} : { grams }) });
       save({ ...session, cart }); setQuotation(null); setNotice("");
       if (value === 0) {
+        if (skuId === catalog?.roastingGiftSku) { clearExperienceCartPurpose(sessionStorage); setGiftDraft(emptyGiftDelivery); }
         const pruned = roastDraft.filter(item => item.skuId !== skuId);
         setRoastDraft(pruned);
         try { saveRoastDraft(sessionStorage, pruned); } catch { /* Removed lines are also filtered before checkout. */ }

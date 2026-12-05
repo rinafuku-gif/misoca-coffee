@@ -5,7 +5,8 @@ import { readBeanDisplays, type BeanDisplay } from "@/features/shop/bean-display
 import { giftPurchaseRecommendations } from "@/features/shop/gift-purchase-recommendations";
 import { CartRecommendations, cartRecommendationLink } from "@/features/shop/components/CartRecommendations";
 import { readMoreCatalogPages, readPurchaseCatalog, roastingGiftProduct, type Catalog, type CatalogProduct } from "@/features/shop/purchase-catalog";
-import { addCatalogItemToCart, cartAddNotice } from "@/features/shop/purchase-session";
+import { readExperienceCartPurpose, saveExperienceCartPurpose } from "@/features/shop/experience-cart-purpose";
+import { addCatalogItemToCart, cartAddNotice, readPurchaseSession } from "@/features/shop/purchase-session";
 import { lineAccount } from "@/shared/ui/social-accounts";
 
 type Availability = { state: "loading" | "stopped" | "unavailable" } | { state: "open"; product: CatalogProduct; catalog: Catalog };
@@ -48,11 +49,20 @@ export function GiftPurchase({ purpose = "gift" }: { purpose?: "self" | "gift" }
   function addToCart(product: CatalogProduct) {
     if (availability.state !== "open") return;
     try {
+      const isTicket = product.skuId === availability.product.skuId;
+      if (isTicket && readPurchaseSession(sessionStorage).cart.some(line => line.skuId === product.skuId)) {
+        const current = readExperienceCartPurpose(sessionStorage, product.skuId);
+        if (current && current !== purpose) {
+          setNotice("自分用と贈り物は、分けてお手続きください。カートに入っているチケットはそのままです。");
+          return;
+        }
+      }
       const result = addCatalogItemToCart(sessionStorage, product);
       if (result !== "added") {
         setNotice(cartAddNotice[result]);
         return;
       }
+      if (isTicket) saveExperienceCartPurpose(sessionStorage, product.skuId, purpose);
       setNotice("");
       setCartMessage(product.name + "をカートに入れました。");
       setAdded(true);

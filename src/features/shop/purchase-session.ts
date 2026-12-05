@@ -1,3 +1,4 @@
+import { clearExperienceCartPurpose, readExperienceCartPurpose } from "./experience-cart-purpose";
 import { quantityAfterAdd } from "./bean-cart";
 import { z } from "zod";
 import { beanGramsSchema, isBatchedBean } from "./roast-batch";
@@ -69,7 +70,9 @@ export function reconcilePurchasedCart(storage: StoragePort, key: string, status
   const bought = new Map(attempt.lines.map(l => [l.skuId, l.quantity]));
   const cart = session.cart.map(l => ({ ...l, quantity: Math.max(0, l.quantity - (bought.get(l.skuId) ?? 0)) })).filter(l => l.quantity > 0);
   const next = { ...session, cart, attempt: { ...attempt, settledOrderId: status.orderReference } };
-  writePurchaseSession(storage, next); return next;
+  writePurchaseSession(storage, next);
+  if (attempt.lines.some(line => readExperienceCartPurpose(storage, line.skuId))) clearExperienceCartPurpose(storage);
+  return next;
 }
 export function allowedCheckoutLocation(value: string, origin: string) {
   try {

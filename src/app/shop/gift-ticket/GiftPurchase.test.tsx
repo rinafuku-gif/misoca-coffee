@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CartRecommendations } from "@/features/shop/components/CartRecommendations";
 import type { ComponentProps } from "react";
 import { GiftPurchase } from "./GiftPurchase";
+import { readExperienceCartPurpose } from "@/features/shop/experience-cart-purpose";
 import { readPurchaseSession, writePurchaseSession } from "@/features/shop/purchase-session";
 
 const hooks = vi.hoisted(() => ({ position: 0, values: [] as unknown[], effects: [] as (() => void)[] }));
@@ -22,7 +23,7 @@ vi.mock("react", async original => ({
 
 const gift = { skuId: "gift", kind: "gift", name: "ギフト券", unit: "1組", unitPrice: 8800, maxQuantity: 2 };
 const bean = { skuId: "bn_"+"a".repeat(32)+"_300", kind: "physical", name: "焙煎豆", unit: "300g", unitPrice: 950, maxQuantity: 8 };
-function render() { hooks.position = 0; return GiftPurchase(); }
+function render(purpose?: "self" | "gift") { hooks.position = 0; return GiftPurchase({purpose}); }
 function findButton(node: ReactNode, text: string): (() => void) | undefined {
   if (!isValidElement<{ children?: ReactNode; onClick?: () => void; "aria-label"?: string }>(node)) return;
   if (node.type === CartRecommendations) return findButton(CartRecommendations(node.props as ComponentProps<typeof CartRecommendations>), text);
@@ -58,6 +59,14 @@ describe("ギフト券ページのカート", () => {
     expect(addBean).toBeDefined();
     addBean?.();
     expect(readPurchaseSession(port).cart).toEqual([{skuId:bean.skuId,quantity:2},{skuId:gift.skuId,quantity:1}]);
+  });
+  it("共通カートに贈答を覚え、反対の用途を同じ宛先に混ぜない", async () => {
+    const storage = await start(true);
+    findButton(render("gift"), "カートに入れる")?.();
+    expect(readExperienceCartPurpose(storage, gift.skuId)).toBe("gift");
+    findButton(render("self"), "カートに入れる")?.();
+    expect(readPurchaseSession(storage).cart).toEqual([{skuId:gift.skuId,quantity:1}]);
+    expect(renderToStaticMarkup(render("self"))).toContain("自分用と贈り物は、分けてお手続きください。");
   });
   it("販売停止では購入ボタンを出さず、LINEとメールの案内を出す", async () => {
     await start(false);
