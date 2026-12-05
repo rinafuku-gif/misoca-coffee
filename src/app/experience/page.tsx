@@ -7,7 +7,6 @@ import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 import { ExperienceClientSections } from "./ExperienceClientSections";
 import { GiftPurchase } from "../shop/gift-ticket/GiftPurchase";
 import { GiftAvailability } from "../shop/gift-ticket/GiftAvailability";
-import { ExperienceTicketUsage } from "../shop/gift-ticket/ExperienceTicketUsage";
 import { RoastDiagnosis } from "./RoastDiagnosis";
 import content from "@content/pages/experience.json";
 
@@ -42,7 +41,7 @@ export default function ExperiencePage() {
       </section>
 
       {/* ─── 3. Plans & Pricing ─── */}
-      <section className="py-24 md:py-32 overflow-hidden">
+      <section id="plans" className="scroll-mt-24 py-24 md:py-32 overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 md:px-8">
           <ScrollReveal>
             <p className="text-[11px] tracking-[0.5em] text-gold/70 font-light text-center mb-6 uppercase">
@@ -56,47 +55,34 @@ export default function ExperiencePage() {
             </p>
           </ScrollReveal>
 
-          <div className="grid md:grid-cols-2 gap-10 md:gap-14 max-w-4xl mx-auto">
-            {/* Personal Plan */}
-            <ScrollReveal direction="left">
-              <div className="bg-white rounded-sm p-10 md:p-12 text-center shadow-sm h-full ring-1 ring-gold/40 relative">
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gold text-sumi text-xs tracking-[0.2em] px-4 py-1.5 rounded-full uppercase">
-                  {pricing.personalPlan.badge}
-                </span>
-                <p className="text-xs tracking-[0.5em] text-karekusa font-medium mb-3 mt-2 uppercase">
-                  {pricing.personalPlan.eyebrow}
-                </p>
-                <h3 className="font-serif text-xl text-konsumi mb-6">
-                  {pricing.personalPlan.title}
-                </h3>
-                <p className="text-4xl md:text-5xl font-light text-gold mb-1">
-                  {PERSONAL_PLAN_PRICE}
-                </p>
-                <p className="text-xs text-haicha mb-10">{pricing.personalPlan.priceNote}</p>
-                <ul className="text-sm text-haicha space-y-5 text-left mb-12">
-                  {pricing.personalPlan.features.map((feature) => (
-                    <li key={feature} className="flex items-center gap-4">
-                      <span className="w-5 h-px bg-gold/50 flex-shrink-0" />
-                      {feature}
-                    </li>
-                  ))}
+          <div className="grid gap-6 lg:grid-cols-3">
+            {[
+              { purpose: "self" as const, title: "自分で体験する", note: "購入者のメールに届くチケットから日程を選べます。" },
+              { purpose: "gift" as const, title: "ギフトで贈る", note: "贈った相手が、届いたチケットから日程を選べます。" },
+            ].map(plan => <ScrollReveal key={plan.purpose} direction="up">
+              <article className="flex h-full flex-col rounded-sm bg-white p-8 text-center shadow-sm ring-1 ring-gold/40">
+                <h3 className="mb-6 font-serif text-xl text-konsumi">{plan.title}</h3>
+                <p className="mb-1 text-4xl font-light text-gold">{PERSONAL_PLAN_PRICE}</p>
+                <p className="mb-6 text-xs text-haicha">{pricing.personalPlan.priceNote}</p>
+                <p className="mb-5 text-sm text-haicha">{plan.note}</p>
+                <ul className="mb-8 space-y-3 text-left text-sm text-haicha">
+                  {pricing.personalPlan.features.slice(0, -1).map(feature => <li key={feature}>{feature}</li>)}
                 </ul>
-                <div className="space-y-4">
-                  <GiftPurchase />
-                  <GiftAvailability />
-                  <ExperienceTicketUsage />
+                <div className="mt-auto">
+                  <GiftPurchase purpose={plan.purpose} />
+                  {plan.purpose === "gift" && <Link href="/shop/gift-ticket" className="inline-flex min-h-11 items-center text-sm text-karekusa underline underline-offset-4">ギフトの贈り方を見る</Link>}
                 </div>
-              </div>
-            </ScrollReveal>
+              </article>
+            </ScrollReveal>)}
 
             {/* Group Plan */}
             <ScrollReveal direction="right">
-              <div className="bg-white rounded-sm p-10 md:p-12 text-center shadow-sm h-full">
+              <div className="bg-white rounded-sm p-8 text-center shadow-sm h-full">
                 <p className="text-xs tracking-[0.5em] text-karekusa font-medium mb-3 mt-5 uppercase">
                   {pricing.groupPlan.eyebrow}
                 </p>
                 <h3 className="font-serif text-xl text-konsumi mb-6">
-                  {pricing.groupPlan.title}
+                  グループ焙煎レッスン
                 </h3>
                 <p className="text-4xl md:text-5xl font-light text-gold mb-1">
                   {GROUP_PLAN_PRICE}
@@ -119,6 +105,8 @@ export default function ExperiencePage() {
               </div>
             </ScrollReveal>
           </div>
+
+          <div className="mx-auto mt-8 max-w-md"><GiftAvailability /></div>
 
           <ScrollReveal delay={0.3}>
             <div className="max-w-3xl mx-auto mt-14 space-y-3">
@@ -223,7 +211,8 @@ export default function ExperiencePage() {
                     alt=""
                     fill
                     className="object-cover group-hover:scale-110 transition-transform duration-1000 ease-out"
-                    sizes="(max-width: 768px) 50vw, 25vw"
+                    // The 3:2 originals are cropped to a 3:4 card, so only half of the source width is visible.
+                    sizes="(max-width: 767px) 100vw, (max-width: 1279px) 67vw, 832px"
                   />
                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-500" />
                 </div>

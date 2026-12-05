@@ -6,11 +6,10 @@ import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 import { ExperienceTicketUsage } from "./ExperienceTicketUsage";
 import { shareMetadata } from "@/shared/seo/share-metadata";
 import { GiftAvailability } from "./GiftAvailability";
-import { GiftPurchase } from "./GiftPurchase";
 
 export const metadata = shareMetadata({
   title: "焙煎体験ギフトチケット",
-  description: "三十日珈琲の古民家で楽しむ焙煎体験の電子チケット。ご自身用にも、贈り物にもお使いいただけます。",
+  description: "三十日珈琲の古民家で楽しむ焙煎体験の電子チケット。電子チケットをメールで贈れます。",
   image: "/images/experience/gallery-1.jpg",
 });
 
@@ -62,10 +61,13 @@ export default function GiftTicketPage() {
               </p>
 
               <p className="text-sm text-haicha leading-[2] tracking-wide mb-8">
-                古民家で楽しむコーヒー焙煎体験です。ご自身用にも、贈り物にもお使いいただけます。
+                古民家で楽しむコーヒー焙煎体験です。電子チケットをメールで贈れます。
               </p>
 
-              <GiftPurchase />
+              <Link href="/experience#gift-purchase"
+                className="mb-4 inline-flex min-h-11 w-full items-center justify-center bg-gold px-5 py-3 text-sm text-sumi hover:bg-gold-dark">
+                焙煎体験ページでギフトを購入する
+              </Link>
               <p className="mb-5 text-sm text-haicha">{giftCancellationCopy}</p>
               <GiftAvailability />
 
@@ -78,7 +80,7 @@ export default function GiftTicketPage() {
         <div className="max-w-3xl mx-auto px-4 md:px-8">
           <ScrollReveal>
             <h2 id="gift-how-to" className="font-serif text-xl md:text-2xl text-center text-konsumi tracking-wider font-light mb-6">
-              使い方
+              ギフトの贈り方
             </h2>
             <div className="w-16 h-px bg-gold mx-auto mb-10" />
           </ScrollReveal>
@@ -237,11 +239,11 @@ export default function GiftTicketPage() {
         <div className="max-w-3xl mx-auto px-4 md:px-8 text-center">
           <ScrollReveal>
             <h2 className="font-serif text-xl md:text-2xl text-white tracking-wider font-light mb-6">
-              ご自身にも、大切な方にも
+              大切な方に、焙煎体験を贈る
             </h2>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <a href="#gift-purchase" className="inline-flex min-h-11 items-center justify-center bg-gold px-8 py-4 text-xs tracking-[0.2em] text-sumi hover:bg-gold-dark">
-                チケットの購入へ
+              <a href="/experience#gift-purchase" className="inline-flex min-h-11 items-center justify-center bg-gold px-8 py-4 text-xs tracking-[0.2em] text-sumi hover:bg-gold-dark">
+                焙煎体験ページでギフトを購入する
               </a>
               <Link
                 href="/shop"
