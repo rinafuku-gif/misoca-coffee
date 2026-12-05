@@ -216,14 +216,14 @@ export interface ReservationInfo {
  *   - 説明 → 予約者情報すべて + キャンセルトークン + Stripe Payment Intent ID
  *   - 出張焙煎体験の場合: 開始60分前〜終了30分後に時間を拡張してブロック
  */
-export async function bookSlot(eventId: string, info: ReservationInfo, allowStopped?: AllowStoppedCheckout): Promise<void> {
+export async function bookSlot(eventId: string, info: ReservationInfo, allowStopped?: AllowStoppedCheckout): Promise<"pending" | undefined> {
   try {
-    await bookSlotOnce(eventId, info, allowStopped);
+    return await bookSlotOnce(eventId, info, allowStopped);
   } catch (error) {
     // A rejected conditional write changed nothing. Re-read only in this
     // case, including when intake was stopped while payment was in progress.
     if (!error || typeof error !== "object" || !("code" in error) || error.code !== 412) throw error;
-    await bookSlotOnce(eventId, info, allowStopped);
+    return await bookSlotOnce(eventId, info, allowStopped);
   }
 }
 
@@ -243,7 +243,28 @@ async function settleOrdinaryShared(event: calendar_v3.Schema$Event, reference: 
   });
 }
 
-async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped?: AllowStoppedCheckout): Promise<void> {
+export async function resumeSharedOrdinaryBooking(eventId: string, reference: string, expected: {
+  experienceType: string; email: string; guests: number;
+}) {
+  if (!sharedTimeClient() || !/^[a-f0-9-]{36}$/i.test(reference)) return null;
+  const { data } = await getCalendarClient().events.get({ calendarId: getCalendarId(), eventId });
+  if (!sharedTimeSlot(data) || classifyEventType(data) !== expected.experienceType) return null;
+  const match = (data.description ?? "").split(/^────────────$/m).some(block => {
+    const lines = block.split("\n");
+    return lines.includes(`cancellationToken:${reference}`)
+      && lines.includes(`メールアドレス: ${expected.email}`)
+      && lines.includes(`来店人数: ${expected.guests}名`);
+  });
+  if (!match) return null;
+  await settleOrdinaryShared(data, reference, "confirmed");
+  return getSlotDateTime(eventId);
+}
+
+const canceledSharedKey = (reference: string) =>
+  "cancel_" + crypto.createHash("sha256").update(reference).digest("hex").slice(0, 36);
+const recoveredCancellation = { recovered: true } as const;
+
+async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped?: AllowStoppedCheckout): Promise<"pending" | undefined> {
   const calendar = getCalendarClient();
   const calendarId = getCalendarId();
 
@@ -308,8 +329,7 @@ async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped
         description: existingDescription + newBlock + paymentReference,
       },
     }, conditional);
-    if (shared) await settleOrdinaryShared(event, info.cancellationToken, "confirmed");
-    return;
+    if (shared) return settleOrdinaryShared(event, info.cancellationToken, "confirmed").then(() => undefined, () => "pending" as const);
   }
 
   // ---- プライベート・出張: 従来通り ----
@@ -390,7 +410,7 @@ async function bookSlotOnce(eventId: string, info: ReservationInfo, allowStopped
     eventId,
     requestBody: patchBody,
   }, conditional);
-  if (shared) await settleOrdinaryShared(event, info.cancellationToken, "confirmed");
+  if (shared) return settleOrdinaryShared(event, info.cancellationToken, "confirmed").then(() => undefined, () => "pending" as const);
 }
 
 export interface SlotDateTime {
@@ -443,7 +463,7 @@ export interface CancelledReservationInfo {
 export async function cancelSlot(
   eventId: string,
   cancellationToken: string
-): Promise<CancelledReservationInfo | null> {
+): Promise<(CancelledReservationInfo & { sharedPending?: boolean }) | typeof recoveredCancellation | null> {
   const calendar = getCalendarClient();
   const calendarId = getCalendarId();
 
@@ -451,6 +471,12 @@ export async function cancelSlot(
   const shared = sharedTimeClient() && sharedTimeSlot(response.data);
   if (shared && !response.data.etag) throw Error("SHARED_TIME_CALENDAR_ETAG_REQUIRED");
   const options = shared ? { headers: { "If-Match": response.data.etag! } } : undefined;
+  const cancellationKey = shared ? canceledSharedKey(cancellationToken) : null;
+  if (cancellationKey && response.data.extendedProperties?.private?.[cancellationKey] === "1") {
+    await settleOrdinaryShared(response.data, cancellationToken, "released");
+    return recoveredCancellation;
+  }
+  const cancelEvidence = cancellationKey ? { extendedProperties: { private: { [cancellationKey]: "1" } } } : {};
   const description = response.data.description ?? "";
   const summary = response.data.summary ?? "";
   const isGroup = summary.includes("グループ") || description.includes("グループ焙煎体験");
@@ -525,15 +551,16 @@ export async function cancelSlot(
       requestBody: {
         summary: buildGroupTitle(newBooked),
         description: trimmedLines,
+        ...cancelEvidence,
       },
     }, options);
 
-    await settleOrdinaryShared(response.data, cancellationToken, "released");
+    const sharedPending = shared ? await settleOrdinaryShared(response.data, cancellationToken, "released").then(() => false, () => true) : false;
 
     // cancelledGuests は将来の拡張用に保持（現在は除去後の再計算で代用）
     void cancelledGuests;
 
-    return { name, email, experienceType, date, startTime, paymentIntentId };
+    return { name, email, experienceType, date, startTime, paymentIntentId, sharedPending };
   }
 
   // ---- プライベート・出張: 従来通り ----
@@ -590,9 +617,9 @@ export async function cancelSlot(
   await calendar.events.patch({
     calendarId,
     eventId,
-    requestBody: patchBody,
+    requestBody: { ...patchBody, ...cancelEvidence },
   }, options);
 
-  await settleOrdinaryShared(response.data, cancellationToken, "released");
-  return { name, email, experienceType, date, startTime, paymentIntentId };
+  const sharedPending = shared ? await settleOrdinaryShared(response.data, cancellationToken, "released").then(() => false, () => true) : false;
+  return { name, email, experienceType, date, startTime, paymentIntentId, sharedPending };
 }

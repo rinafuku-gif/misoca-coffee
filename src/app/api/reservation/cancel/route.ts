@@ -62,6 +62,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if ("recovered" in cancelledInfo) {
+    return NextResponse.json({ success: true, message: "予約をキャンセルしました", refundSucceeded: null });
+  }
+
   // Stripe 返金処理（失敗してもカレンダーはすでに「予約可能」に戻っている）
   let refundSucceeded = false;
   if (cancelledInfo.paymentIntentId) {
@@ -113,6 +117,10 @@ export async function POST(request: NextRequest) {
     await cancelReservation(eventId);
   } catch (err) {
     console.error("[cancel] Notion更新失敗:", err);
+  }
+
+  if (cancelledInfo.sharedPending) {
+    return NextResponse.json({ error: "枠の再開を確認できませんでした。しばらくしてから再度お試しください" }, { status: 503 });
   }
 
   return NextResponse.json(

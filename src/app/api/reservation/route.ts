@@ -1,5 +1,6 @@
 import { giftCalendarTrial } from "@/features/reservation/gift-calendar";
 import { after, NextRequest, NextResponse } from "next/server";
+import { resumeSharedOrdinaryBooking } from "@/features/reservation/google-calendar";
 import { isSlotAvailable, bookSlot, getSlotDateTime, getGroupRemainingCapacity, IntakeStopped, ReservationSlotConflict } from "@/features/reservation/google-calendar";
 import {
   sendReservationConfirmation,
@@ -133,6 +134,19 @@ export async function POST(request: NextRequest) {
     return Number.isSafeInteger(started) && started > 0 && started <= latest && started < stoppedAt;
   }
 
+  if (process.env.MISOCA_ROAST_SHARED_TIME_MODE === "v1" && typeof body.cancellationToken === "string" && body.cancellationToken) {
+    try {
+      const reference = sanitizeString(body.cancellationToken);
+      const recovery = await resumeSharedOrdinaryBooking(eventId, reference, { experienceType, email, guests: numberOfGuests });
+      if (recovery) {
+        return NextResponse.json({ success: true, cancellationToken: reference, message: "予約が確定しました",
+          date: recovery.date, startTime: recovery.startTime, endTime: recovery.endTime }, { status: 201 });
+      }
+    } catch {
+      return NextResponse.json({ error: "予約の確定状態を確認できませんでした。しばらくしてから再度お試しください" }, { status: 503 });
+    }
+  }
+
   // 二重予約防止: イベントがまだ予約可能か確認
   let available: boolean;
   try {
@@ -202,8 +216,9 @@ export async function POST(request: NextRequest) {
       ? (body["transportDistance"] as number)
       : undefined;
 
+  let sharedPending = false;
   try {
-    await bookSlot(eventId, {
+    sharedPending = await bookSlot(eventId, {
       name: sanitizeString(body["name"]),
       nameKana: sanitizeString(body["nameKana"]),
       email,
@@ -222,7 +237,7 @@ export async function POST(request: NextRequest) {
       location,
       transportFee,
       transportDistance,
-    }, allowStopped);
+    }, allowStopped) === "pending";
   } catch (error) {
     if (error instanceof IntakeStopped) {
       return NextResponse.json({ error: "この枠は受付を停止しました。" }, { status: 410 });
@@ -319,6 +334,11 @@ export async function POST(request: NextRequest) {
     });
   } catch (err) {
     console.error("[reservation] Notion保存失敗:", err);
+  }
+
+  if (sharedPending) {
+    return NextResponse.json({ error: "予約の確定状態を確認できませんでした。しばらくしてから再度お試しください",
+      cancellationToken }, { status: 503 });
   }
 
   return NextResponse.json(
