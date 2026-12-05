@@ -16,9 +16,11 @@ import { roastChoice, roastChoices, type RoastChoice } from "../product-merchand
 import { beanPageId, groupCatalogItems, joinCatalogWithDisplay, readBeanDisplays, type BeanDisplay } from "../bean-display";
 import { catalogProductSchema, catalogSchema, postPurchase as post, roastingGiftProduct, type Catalog } from "../purchase-catalog";
 import { lineShopSource } from "../line-shop-source";
+import { addCatalogItemToCart, cartAddNotice } from "../purchase-session";
 import { readMoreCatalogPages } from "../purchase-catalog";
 import { cartSubtotal, drawerLines, quantityAfterAdd } from "../bean-cart";
 import { BeanCard, type BeanItem } from "./BeanCard";
+import { beanPurchaseRecommendations } from "../gift-purchase-recommendations";
 import { BeanDetailModal } from "./BeanDetailModal";
 import { batchClosesText, batchDateText, batchOrderName, beanGramsSchema, isBatchedBean, roastBatchSchema } from "../roast-batch";
 import { groupTshirts, TshirtCard, TshirtDetail } from "./TshirtProducts";
@@ -105,6 +107,8 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
   // the cart panel. None of it is sent with a quote or a checkout.
   const [displays, setDisplays] = useState<BeanDisplay[]>([]);
   const [failedImages, setFailedImages] = useState(new Set<string>());
+  const [detailRecommendationCatalog, setDetailRecommendationCatalog] = useState<Catalog | null>(null);
+  const [detailCartNotice, setDetailCartNotice] = useState("");
   const [detailSku, setDetailSku] = useState<string | null>(null);
   const [tshirtCode, setTshirtCode] = useState<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -139,7 +143,9 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
         let loaded = catalogSchema.parse(result.body);
         const search = window.location.search;
         const linked = shopRoot && !saved.attempt && !readShopItemAdd(search) ? readShopItemKey(search) : null;
-        if (readShopItemKey(search) === "roasting-gift" && loaded.roastingGiftSku && !saved.attempt) {
+        if (!shopRoot && new URLSearchParams(search).get("cart") === "1" && !saved.attempt && saved.cart.length) {
+          loaded = await readMoreCatalogPages(loaded).catch(() => loaded);
+        } else if (readShopItemKey(search) === "roasting-gift" && loaded.roastingGiftSku && !saved.attempt) {
           loaded = await readMoreCatalogPages(loaded, loaded.roastingGiftSku).catch(() => loaded);
         } else if (linked && beanPageId(linked) && loaded.nextOffset !== null && !loaded.items.some(item => item.skuId === linked)) {
           loaded = await readMoreCatalogPages(loaded, linked).catch(() => loaded);
@@ -400,6 +406,9 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
     const onGiftOrder = !shopRoot && key === "roasting-gift";
     const wantsAdd = (shopRoot && key !== "roasting-gift" || onGiftOrder) && readShopItemAdd(window.location.search);
     if (wantsAdd) window.history.replaceState(window.history.state, "", withoutShopItemAdd(window.location.href));
+    if (!shopRoot && new URLSearchParams(window.location.search).get("cart") === "1" && session?.cart.length && !session.attempt) {
+      setDrawerStep("cart"); setCartOpen(true); return;
+    }
     if ((!shopRoot && !onGiftOrder) || session?.attempt || cartOpen) return;
     const linkedGift = onGiftOrder && catalog ? roastingGiftProduct(catalog) : undefined;
     if (key === "roasting-gift" && !linkedGift) setNotice("焙煎体験ギフトチケットは現在オンラインで購入できません。");
@@ -547,7 +556,7 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
                 ) && <li key={item.skuId} data-sku={item.skuId} className={linkedSku === item.skuId ? "outline outline-2 outline-offset-8 outline-gold-dark" : undefined}><ScrollReveal delay={(i % 3) * 0.1} className="h-full">
                   <BeanCard item={item} quantity={qtyOf(item.skuId)} blocked={blocked} batchClosed={batchClosed && isBatchedBean(item.skuId)} added={added === item.skuId}
                     imageFailed={failedImages.has(item.skuId)} onImageError={() => failImage(item.skuId)}
-                    onOpen={() => setDetailSku(item.skuId)} onAdd={() => addOne(item)} />
+                    onOpen={() => { setDetailCartNotice(""); setDetailRecommendationCatalog(null); setDetailSku(item.skuId); }} onAdd={() => addOne(item)} />
                 </ScrollReveal></li>)}
               </ul>
             </section>)}
@@ -569,7 +578,36 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
       />}
       <BeanDetailModal item={detail} quantity={detail ? qtyOf(detail.skuId) : 0} blocked={blocked} batchClosed={Boolean(detail && batchClosed && isBatchedBean(detail.skuId))} added={detail ? added === detail.skuId : false}
         imageFailed={detail ? failedImages.has(detail.skuId) : false} onImageError={() => { if (detail) failImage(detail.skuId); }}
-        onAdd={() => { if (detail) { addOne(detail); setDetailSku(null); } }} onClose={() => setDetailSku(null)} />
+        onAdd={() => {
+          if (!detail) return;
+          if (!isRoastBean(detail.skuId)) { addOne(detail); setDetailSku(null); return; }
+          if (!addOne(detail)) return;
+          setDetailCartNotice("カートに入れました");
+          if (catalog && !detailRecommendationCatalog && !catalogStale) {
+            void readMoreCatalogPages(catalog).then(expanded => {
+              if (alive.current) setDetailRecommendationCatalog(expanded);
+            }).catch(() => {});
+          }
+        }}
+        recommendations={detailCartNotice && detail && catalog && !catalogStale
+          ? beanPurchaseRecommendations(detailRecommendationCatalog ?? catalog, displays, detail.skuId).filter(item => !batchClosed || !isBatchedBean(item.skuId)) : []}
+        cartNotice={detailCartNotice}
+        onRecommendedAdd={item => {
+          if (blocked || catalogStale || (batchClosed && isBatchedBean(item.skuId))) return;
+          try {
+            const result = addCatalogItemToCart(sessionStorage, item);
+            if (result === "added") {
+              const updated = readPurchaseSession(sessionStorage);
+              setSession(updated);
+              setQuotation(null);
+              setNotice("");
+              if (!catalog.items.some(product => product.skuId === item.skuId) && detailRecommendationCatalog) setCatalog(detailRecommendationCatalog);
+            }
+            setDetailCartNotice(result === "added" ? item.name + "をカートに入れました" : cartAddNotice[result]);
+          } catch { setDetailCartNotice(cartAddNotice.failed); }
+        }}
+        onViewCart={() => { setDetailSku(null); setDrawerStep("cart"); setCartOpen(true); }}
+        onClose={() => setDetailSku(null)} />
       <CartButton count={selected} onOpen={() => { setDrawerStep("cart"); setCartOpen(true); }} />
       <CartDrawer open={cartOpen} step={drawerStep} lines={lines} count={selected} subtotal={cartSubtotal(lines)} busy={busy} locked={Boolean(session.attempt)} stale={catalogStale} batchClosed={batchClosed && cartHasBean}
         images={new Map(beans.flatMap(item => item.display?.image ? [[item.skuId, item.display.image] as const] : []))} failedImages={failedImages} onImageError={failImage}

@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { yuzuProducts } from "./yuzu-lp-content";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { readPurchaseCatalog, type Catalog } from "@/features/shop/purchase-catalog";
-import { beanPageId, readBeanDisplays } from "@/features/shop/bean-display";
+import { readMoreCatalogPages, readPurchaseCatalog, type Catalog, type CatalogProduct } from "@/features/shop/purchase-catalog";
+import { beanPageId, readBeanDisplays, type BeanDisplay } from "@/features/shop/bean-display";
 import { receptionPauseNotice } from "@/features/shop/reception-notice";
 import { checkoutCopy } from "@/features/shop/checkout-copy";
+import { CartRecommendations } from "@/features/shop/components/CartRecommendations";
+import { beanPurchaseRecommendations } from "@/features/shop/gift-purchase-recommendations";
+import { addBrowserCatalogItem, cartAddNotice } from "@/features/shop/purchase-session";
 import { ProductPhoto } from "@/features/shop/components/shop-catalog-parts";
 import { findShopItem, shopItemAddHref, shopItemHref, type ShopItemRef } from "@/features/shop/shop-item-link";
 
@@ -21,6 +25,7 @@ export function YuzuCatalogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let live = true;
     readPurchaseCatalog()
+      .then(catalog => findShopItem(yuzuProducts[1].ref, catalog.items) ? catalog : readMoreCatalogPages(catalog, yuzuProducts[1].ref).catch(() => catalog))
       .then(catalog => { if (live) setValue({ state: "ready", catalog }); })
       .catch(() => { if (live) setValue({ state: "failed" }); });
     return () => { live = false; };
@@ -65,7 +70,47 @@ export function yuzuCartAction(value: CatalogState, product: ShopItemRef): "add"
 }
 
 export function YuzuAddToCart({ product, label, styles }: { product: ShopItemRef; label: string; styles: { add: string; look: string; disabled: string } }) {
-  const action = yuzuCartAction(useContext(YuzuCatalog), product);
+  const value = useContext(YuzuCatalog);
+  const action = yuzuCartAction(value, product);
+  const [added, setAdded] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [recommendations, setRecommendations] = useState<ReturnType<typeof beanPurchaseRecommendations>>([]);
+  const isBean = Boolean(beanPageId(product));
+  const catalog = value.state === "ready" ? value.catalog : null;
+  const item = catalog && findShopItem(product, catalog.items);
+  useEffect(() => {
+    if (!added || !catalog || !item?.skuId) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    void Promise.all([readMoreCatalogPages(catalog).catch(() => catalog), readBeanDisplays(controller.signal).catch((): BeanDisplay[] => [])])
+      .then(([expanded, displays]) => {
+        if (!controller.signal.aborted) setRecommendations(beanPurchaseRecommendations(expanded, displays, item.skuId));
+      }).finally(() => clearTimeout(timeout));
+    return () => { clearTimeout(timeout); controller.abort(); };
+  }, [added, catalog, item?.skuId]);
+  function save(candidate: CatalogProduct, primary = false) {
+    if (beanPageId(candidate.skuId) && (catalog?.roastBatch === null || (catalog?.roastBatch && Date.now() >= catalog.roastBatch.closesAt))) {
+      setNotice("今回の焙煎豆の受付は終了しました。");
+      return;
+    }
+    try {
+      const result = addBrowserCatalogItem(candidate);
+      setNotice(result === "added" ? (primary ? "カートに入れました" : candidate.name + "をカートに入れました") : cartAddNotice[result]);
+      if (primary && result === "added") setAdded(true);
+    } catch { setNotice(cartAddNotice.failed); }
+  }
+  if (isBean && action === "add") return <>
+    <button type="button" disabled={!item} aria-label={label} className={item ? styles.add : styles.disabled}
+      onClick={() => { if (item) save(item, true); }}>カートに入れる</button>
+    {notice ? <p role="status" className="mt-3 text-sm text-white">{notice}</p> : null}
+    {added ? <div className="mt-4">
+      <CartRecommendations items={recommendations} heading="一緒にいかがですか" onAdd={candidate => save(candidate)} />
+      <div className="flex flex-wrap gap-4">
+        <a href="/shop/order?cart=1" className={styles.add}>カートを見る</a>
+        <Link href="/shop" className={styles.look}>買い物を続ける</Link>
+      </div>
+    </div> : null}
+  </>;
   if (action === "add") return <Link href={shopItemAddHref(product)} aria-label={label} className={styles.add}>カートに入れる</Link>;
   if (action === "notListed") return <Link href={shopItemHref(product)} className={styles.look}>ショップで見る</Link>;
   return <button type="button" disabled aria-label={label} className={styles.disabled}>{action === "soldOut" ? "在庫なし" : "カートに入れる"}</button>;

@@ -70,7 +70,7 @@ describe("計測するページと計測しないページの行き来は、ペ�
   // Everything the two pages render (their imports, followed by hand).
   const insideOnly = ["PurchaseBrand.tsx", "PurchaserStatusPanel.tsx", "CheckoutCancellationPanel.tsx", "PurchaseTerms.tsx", "ProductPublicationDetails.tsx", "UnlistedCartItems.tsx",
     // 2026-11-26: the purchase screen's cards, detail and cart (and their shared parts).
-    "BeanCard.tsx", "BeanDetailModal.tsx", "CartDrawer.tsx", "shop-catalog-parts.tsx", "ProductCardDetails.tsx",
+    "BeanCard.tsx", "BeanDetailModal.tsx", "CartRecommendations.tsx", "CartDrawer.tsx", "shop-catalog-parts.tsx", "ProductCardDetails.tsx",
     // 2026-11-27: the compact checkout section and the pending-payment banner.
     "CheckoutParts.tsx",
     // 2026-11-27: the purchase form (購入者・お届け先・送り主・備考・メルマガ).
@@ -108,11 +108,13 @@ describe("計測するページと計測しないページの行き来は、ペ�
     // to move within the app are listed: a new one must be read by a person.
     const able = sources.filter(path => { const source = read(path); return /\/shop\/(order|success)/.test(source) && /from "next\/(link|navigation)"/.test(source); });
     expect(able.sort()).toEqual([
+      "src/app/shop/uenohara-yuzu/yuzu-catalog.tsx",  // order uses a full-page anchor
       join(components, "PurchasePanel.tsx"),          // leaves by location.assign / <a>; its one Link is pinned below
       "src/shared/ui/Header.tsx",                     // a list of light-background pages, no link
       "src/shared/ui/SiteMeasurement.tsx",            // the exclusion itself
       "src/shared/ui/SiteShell.tsx",                  // chooses the page frame, no link
     ]);
+    expect(read("src/app/shop/uenohara-yuzu/yuzu-catalog.tsx")).toContain('<a href="/shop/order?cart=1"');
     // SiteShell also names /shop/order-cancel (2026-11-27: the cancel-request page has no site frame either).
     expect((read("src/shared/ui/Header.tsx").match(/\/shop\/(order|success)/g) ?? []).length).toBeLessThanOrEqual(2);
     expect((read("src/shared/ui/SiteShell.tsx").match(/\/shop\/(order|success)/g) ?? []).length).toBeLessThanOrEqual(3);

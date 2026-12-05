@@ -26,7 +26,7 @@ describe("ゆずインフューズドコーヒー（ドリップバッグ・焙�
     // JavaScript なしで読んだときは書いてある値段（ショップの値と同じ）
     expect(first).toContain(">¥250<"); expect(first).toContain(">¥3,000<");
     expect(first).toContain('href="/shop?item=yuzu-drip-bag&amp;add=1"');
-    expect(first).toContain(`href="/shop?item=${BEAN_SKU}&amp;add=1"`);
+    expect(first).toMatch(/<button type="button" disabled="" aria-label="焙煎豆（300g）をカートに入れる"/);
     expect(first.indexOf('aria-label="ドリップバッグをカートに入れる"')).toBeLessThan(first.indexOf('aria-label="焙煎豆（300g）をカートに入れる"'));
   });
 
@@ -35,7 +35,7 @@ describe("ゆずインフューズドコーヒー（ドリップバッグ・焙�
     // 「カートに入れる」は2か所×2商品。どれもショップのカートに入れて開くリンク（ショップの先頭へは送らない）
     expect(visible.match(/>カートに入れる</g)).toHaveLength(4);
     expect(visible.match(/href="\/shop\?item=yuzu-drip-bag&amp;add=1"/g)).toHaveLength(2);
-    expect(visible.match(new RegExp(`href="/shop\\?item=${BEAN_SKU}&amp;add=1"`, "g"))).toHaveLength(2);
+    expect(visible.match(/<button type="button" disabled="" aria-label="焙煎豆（300g）をカートに入れる"/g)).toHaveLength(2);
     expect(visible).not.toContain('href="/shop"');
     expect(visible).not.toMatch(/を買う</);
     expect(html.indexOf('href="/about"')).toBeGreaterThan(html.indexOf('aria-labelledby="yuzu-faq"'));

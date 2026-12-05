@@ -53,7 +53,11 @@ describe("ショップを指定の商品の欄で開くリンク（/shop?item=�
     expect(drop).toBeGreaterThan(0);
     expect(drop).toBeLessThan(block.indexOf("if ((!shopRoot && !onGiftOrder) || session?.attempt || cartOpen) return;"));
     expect(block).toContain("if (item && ((wantsAdd && addOne(item)) || qtyOf(item.skuId) > 0)) { setDrawerStep(\"cart\"); setCartOpen(true); return; }");
-    expect(block.match(/setCartOpen\(/g)).toHaveLength(1);
+    const savedCart = block.slice(block.indexOf('if (!shopRoot && new URLSearchParams'), block.indexOf('if ((!shopRoot && !onGiftOrder)'));
+    expect(savedCart).toContain('=== "1" && session?.cart.length && !session.attempt');
+    expect(savedCart).toContain('setCartOpen(true)');
+    expect(savedCart).not.toContain('addOne(');
+    expect(block.match(/setCartOpen\(/g)).toHaveLength(2);
     // 画面の「カートに入れる」も同じ addOne（入ったかどうかだけ返すようにした）
     expect(panel).toContain("function addOne(item: BeanItem): boolean {");
     expect(panel).toContain("if (next === null || !(weight === undefined ? quantity(item.skuId, next) : quantity(item.skuId, 1, weight + 300))) return false;");

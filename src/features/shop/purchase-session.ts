@@ -1,3 +1,4 @@
+import { quantityAfterAdd } from "./bean-cart";
 import { z } from "zod";
 import { beanGramsSchema, isBatchedBean } from "./roast-batch";
 import { PURCHASE_STORAGE_KEY, RECEIVING_METHODS, type BuyerStatus, type PurchaseCancellationResult } from "./purchaser-status";
@@ -25,6 +26,31 @@ export function writePurchaseSession(storage: StoragePort, session: PurchaseSess
   const serialized = JSON.stringify(sessionSchema.parse(session)); storage.setItem(PURCHASE_SESSION_KEY, serialized);
   if (storage.getItem(PURCHASE_SESSION_KEY) !== serialized) throw new Error("PURCHASE_STORAGE_UNAVAILABLE");
 }
+export function addCatalogItemToCart(storage: StoragePort, product: { skuId: string; maxQuantity: number; maxGrams?: number }) {
+  const saved = readPurchaseSession(storage);
+  if (saved.attempt || (!saved.history.length && purchaseKeyForStatus(storage))) return "pending";
+  const current = saved.cart.find(line => line.skuId === product.skuId);
+  const grams = current?.grams === undefined ? undefined : current.grams + 300;
+  const quantity = grams === undefined ? quantityAfterAdd(product, current?.quantity ?? 0) : 1;
+  if (quantity === null || (grams !== undefined && (!beanGramsSchema.safeParse(grams).success || grams > (product.maxGrams ?? 0)))) return "limit";
+  if (!current && saved.cart.length >= 20) return "full";
+  const line = { skuId: product.skuId, quantity, ...(grams === undefined ? {} : { grams }) };
+  const cart = current ? saved.cart.map(item => item.skuId === product.skuId ? line : item) : [...saved.cart, line];
+  writePurchaseSession(storage, { ...saved, cart });
+  return "added";
+}
+
+export function addBrowserCatalogItem(product: Parameters<typeof addCatalogItemToCart>[1]) {
+  return addCatalogItemToCart(sessionStorage, product);
+}
+
+export const cartAddNotice = {
+  failed: "カートに保存できませんでした。もう一度お試しください。",
+  pending: "お手続き中のご注文があります。カートでご確認ください。",
+  limit: "この商品は購入できる上限までカートに入っています。",
+  full: "一度に選べる商品は20種類までです。カートで内容をご確認ください。",
+};
+
 /** The cart's chosen method; `undefined` (shipping) removes the key entirely. */
 export function withDeliveryMethod(session: PurchaseSession, method: PurchaseSession["deliveryMethod"]): PurchaseSession {
   const next = { ...session }; delete next.deliveryMethod;

@@ -38,7 +38,7 @@ function ArrowRight() {
 
 /** 2つの商品（ドリップバッグ・焙煎豆300g）から選んで買う枠。最初の画面ともう一度買う所で同じものを出す。
  * 値段はショップと同じ商品一覧から読む（YuzuPrice）。「カートに入れる」は、ショップのカートに1つ入れて
- * ショップでカートを開く（入れるのはショップ自身の「カートに入れる」。YuzuAddToCart・shop-item-link.ts）。 */
+ * 焙煎豆はその場で追加し、ドリップバッグはショップでカートを開く（YuzuAddToCart）。 */
 function BuyBox() {
   return (
     <div className="border border-white/25 px-5 py-5 md:px-7 md:py-6">

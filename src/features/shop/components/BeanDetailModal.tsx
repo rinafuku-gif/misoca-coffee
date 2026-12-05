@@ -6,12 +6,14 @@ import { ProductCardBadges } from "./ProductCardDetails";
 import { AddToCartButton, yen, type BeanItem } from "./BeanCard";
 import { ProductPublicationDetails } from "./ProductPublicationDetails";
 import { CloseIcon, ProductFactGrid, ProductPhoto } from "./shop-catalog-parts";
+import { CartRecommendations, cartRecommendationLink } from "./CartRecommendations";
 import { useDialog } from "./use-dialog";
 
 /** Product detail (ShopCatalog's modal). Text comes only from the Notion
  * display row, or from the approved publication when the catalog carries one. */
-export function BeanDetailModal({ item, quantity, blocked, added, batchClosed = false, imageFailed, onImageError, onAdd, onClose }: {
+export function BeanDetailModal({ item, quantity, blocked, added, batchClosed = false, imageFailed, onImageError, onAdd, onClose, recommendations = [], cartNotice, onRecommendedAdd, onViewCart }: {
   item: BeanItem | null; quantity: number; blocked: boolean; added: boolean; batchClosed?: boolean; imageFailed: boolean;
+  recommendations?: readonly BeanItem[]; cartNotice?: string; onRecommendedAdd?(item: BeanItem): void; onViewCart?(): void;
   onImageError(): void; onAdd(): void; onClose(): void;
 }) {
   const panel = useDialog<HTMLDivElement>(item !== null, onClose);
@@ -48,6 +50,15 @@ export function BeanDetailModal({ item, quantity, blocked, added, batchClosed = 
             </p>
             <AddToCartButton item={item} quantity={quantity} blocked={blocked} added={added} batchClosed={batchClosed} onAdd={onAdd} large />
           </div>
+          {cartNotice ? <div className="mt-4">
+            <p role="status" className="mb-3 text-sm text-konsumi">{cartNotice}</p>
+            {onRecommendedAdd ? <CartRecommendations items={recommendations} heading="一緒にいかがですか"
+              onAdd={onRecommendedAdd} /> : null}
+            <div className="flex flex-wrap gap-4">
+              <button type="button" onClick={onViewCart} className={cartRecommendationLink}>カートを見る</button>
+              <button type="button" onClick={onClose} className={cartRecommendationLink}>買い物を続ける</button>
+            </div>
+          </div> : null}
           {quantity > 0 ? <p className="mt-4 text-sm tracking-wide text-karekusa">{quantity}点を選択中</p> : null}
         </div>
       </motion.div>

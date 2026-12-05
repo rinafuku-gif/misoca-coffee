@@ -1,6 +1,8 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CartRecommendations } from "@/features/shop/components/CartRecommendations";
+import type { ComponentProps } from "react";
 import { GiftPurchase } from "./GiftPurchase";
 import { readPurchaseSession, writePurchaseSession } from "@/features/shop/purchase-session";
 
@@ -23,6 +25,7 @@ const bean = { skuId: "bn_"+"a".repeat(32)+"_300", kind: "physical", name: "ç„™ç
 function render() { hooks.position = 0; return GiftPurchase(); }
 function findButton(node: ReactNode, text: string): (() => void) | undefined {
   if (!isValidElement<{ children?: ReactNode; onClick?: () => void; "aria-label"?: string }>(node)) return;
+  if (node.type === CartRecommendations) return findButton(CartRecommendations(node.props as ComponentProps<typeof CartRecommendations>), text);
   if (node.type === "button" && (node.props["aria-label"] ?? node.props.children) === text) return node.props.onClick;
   return Children.toArray(node.props.children).map(child => findButton(child, text)).find(Boolean);
 }
