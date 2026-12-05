@@ -1,3 +1,4 @@
+import { purchaserGiftHandoffEnabled } from "@/features/shop/gift-delivery";
 import type { Metadata } from "next";
 import { serviceMetadata } from "@/shared/seo/service-metadata";
 import Link from "next/link";
@@ -58,7 +59,7 @@ export default function ExperiencePage() {
           <div className="grid gap-6 lg:grid-cols-3">
             {[
               { purpose: "self" as const, title: "自分で体験する", note: "購入者のメールアドレスにチケットが届きます。予約後は LINE でも案内を受け取れます。" },
-              { purpose: "gift" as const, title: "ギフトで贈る", note: "チケットは購入者に届きます。贈る用のリンクを LINE などで渡せます。代理での予約もできます。" },
+              { purpose: "gift" as const, title: "ギフトで贈る", note: purchaserGiftHandoffEnabled ? "チケットは購入者に届きます。贈る用のリンクを LINE などで渡せます。代理での予約もできます。" : "チケットは購入者に届きます。贈り方は公式LINEかメールでご相談ください。" },
             ].map(plan => <ScrollReveal key={plan.purpose} direction="up">
               <article className="flex h-full flex-col rounded-sm bg-white p-8 text-center shadow-sm ring-1 ring-gold/40">
                 <h3 className="mb-6 font-serif text-xl text-konsumi">{plan.title}</h3>

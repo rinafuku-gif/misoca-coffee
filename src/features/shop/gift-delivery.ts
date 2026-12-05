@@ -12,7 +12,13 @@ export const giftDeliverySchema = z.discriminatedUnion("destination", [
 export type GiftDelivery = z.infer<typeof giftDeliverySchema>;
 
 export type GiftDeliveryDraft = { destination: GiftDelivery["destination"]; email: string; confirmEmail: string; name: string; message: string };
-export const emptyGiftDelivery: GiftDeliveryDraft = { destination: "purchaser-link", email: "", confirmEmail: "", name: "", message: "" };
+// The rollback disables new transfer-enabled purchases while keeping support
+// for links and tickets already issued by the compatible management Worker.
+export const purchaserGiftHandoffEnabled = process.env.NEXT_PUBLIC_MISOCA_PURCHASER_GIFT_MODE !== "buyer-only";
+export const emptyGiftDelivery: GiftDeliveryDraft = {
+  destination: purchaserGiftHandoffEnabled ? "purchaser-link" : "buyer",
+  email: "", confirmEmail: "", name: "", message: "",
+};
 
 export function giftDeliveryWire(draft: GiftDeliveryDraft) {
   const email = draft.email.trim();

@@ -54,7 +54,7 @@ export function GiftDeliveryFields({ draft, invalid, disabled, change, suggest }
         onChange={event => change({ ...draft, message: event.target.value })} />
     </label>
     {suggest && <GiftCardSuggestions suggest={suggest} select={message=>change({...draft,message})} />}
-    <p className="text-sm text-haicha">贈る用のリンクは購入者のチケット画面から発行できます。</p>
+    {draft.destination === "purchaser-link" && <p className="text-sm text-haicha">贈る用のリンクは購入者のチケット画面から発行できます。</p>}
     <p className="text-sm text-haicha">{giftCancellationCopy}</p>
     {invalid && <p role="alert" className="text-sm text-sumi">お名前とメッセージの入力を確認してください。</p>}
   </fieldset>;
