@@ -18,3 +18,10 @@ describe("catalogued campaign tags", () => {
     expect(pick("utm_campaign=roast-batch-20261209&utm_source=line")).toEqual({});
   });
 });
+
+it("issues a first-party link from approved dropdown values only", async () => {
+  const {buildCampaignLink}=await import("./campaign-policy");
+  expect(buildCampaignLink("/experience","line/richmenu","roasting-experience","2026-12-13","richmenu-experience"))
+    .toBe("https://misocacoffee.com/experience?utm_source=line&utm_medium=richmenu&utm_campaign=roasting-experience-20261213&utm_content=richmenu-experience");
+  expect(buildCampaignLink("/shop","email/email","arbitrary","2026-12-13","ticket")).toBeNull();
+});
