@@ -1,5 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   bookingContact, confirmExperienceReservation, createExperienceReminderJob, dueExperienceReminder, experiencePreparationForm,
   operatorBookingContact, roastPreferenceDiagnosis,
@@ -15,22 +14,15 @@ type Tx = Parameters<Ports["transaction"]>[1] extends (tx: infer T) => Promise<u
 type Booking = NonNullable<Awaited<ReturnType<Tx["readBooking"]>>>;
 type StoredOutcome = Parameters<Tx["writeOutcome"]>[1];
 
-const databases: DatabaseSync[] = [];
-afterEach(() => { for (const db of databases.splice(0)) db.close(); });
-
 function fixture(kind: Booking["kind"], linked: boolean) {
   let now = week;
-  const db = new DatabaseSync(":memory:");
-  databases.push(db);
-  db.exec("CREATE TABLE bookings (id TEXT PRIMARY KEY, body TEXT NOT NULL); CREATE TABLE notices (key TEXT PRIMARY KEY, outcome TEXT NOT NULL)");
-  const read = () => JSON.parse(String(db.prepare("SELECT body FROM bookings WHERE id='booking'").get()?.body)) as Booking;
-  const write = (booking: Booking) => db.prepare("INSERT OR REPLACE INTO bookings(id, body) VALUES (?, ?)").run(booking.id, JSON.stringify(booking));
-  write({ id: "booking", kind, state: "confirmed", revision: 1, startsAt,
-    changedAt: week - 86400_000, contact: bookingContact(input, linked ? identity : null) });
+  let booking: Booking = { id: "booking", kind, state: "confirmed", revision: 1, startsAt,
+    changedAt: week - 86400_000, contact: bookingContact(input, linked ? identity : null) };
+  const outcomes = new Map<string, StoredOutcome>();
   const tx: Tx = {
-    readBooking: async () => read(),
-    readOutcome: async key => db.prepare("SELECT outcome FROM notices WHERE key=?").get(key)?.outcome as StoredOutcome | undefined ?? null,
-    writeOutcome: async (key, outcome) => { db.prepare("INSERT OR REPLACE INTO notices (key, outcome) VALUES (?, ?)").run(key, outcome); },
+    readBooking: async () => booking,
+    readOutcome: async key => outcomes.get(key) ?? null,
+    writeOutcome: async (key, outcome) => { outcomes.set(key, outcome); },
   };
   let tail: Promise<unknown> = Promise.resolve();
   const line = vi.fn<Ports["line"]>().mockResolvedValue("accepted");
@@ -38,17 +30,7 @@ function fixture(kind: Booking["kind"], linked: boolean) {
   const run = createExperienceReminderJob({
     now: () => now,
     transaction(_id, fn) {
-      const execution = tail.then(async () => {
-        db.exec("BEGIN IMMEDIATE");
-        try {
-          const result = await fn(tx);
-          db.exec("COMMIT");
-          return result;
-        } catch (error) {
-          db.exec("ROLLBACK");
-          throw error;
-        }
-      });
+      const execution = tail.then(() => fn(tx));
       tail = execution.catch(() => {});
       return execution;
     },
@@ -56,7 +38,7 @@ function fixture(kind: Booking["kind"], linked: boolean) {
     email,
   });
   return { line, email, run: () => run("booking"), now: (value: number) => { now = value; },
-    read, update: (delta: Partial<Booking>) => write({ ...read(), ...delta }) };
+    read: () => booking, update: (delta: Partial<Booking>) => { booking = { ...booking, ...delta }; } };
 }
 
 describe("焙煎体験の予約者とリマインド", () => {
