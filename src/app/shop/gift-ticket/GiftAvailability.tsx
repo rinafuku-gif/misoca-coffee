@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { z } from "zod";
+import { chatUrl } from "@/app/line/guide";
 import { giftSlotSchema } from "@/features/shop/gift-ticket-contract";
 
 const availability = z.object({ slots: z.array(giftSlotSchema).max(30) });
@@ -33,7 +34,7 @@ export function GiftAvailability() {
     </button>
     <div aria-live="polite">
       {failed && <p>空き枠を取得できませんでした。公式 LINE かメールでお問い合わせください。</p>}
-      {slots?.length === 0 && <p>今月と来月に表示できる空き枠がありません。公式 LINE かメールでお問い合わせください。</p>}
+      {slots?.length === 0 && <p>予約できる日時は順次公開します。ご希望は<a href={chatUrl} className="text-karekusa underline underline-offset-4">公式 LINE</a> でご相談ください。</p>}
       {!!slots?.length && <>
         <p className="mb-2">空き枠（日本時間）。予約は受け取ったチケットのリンクからお申し込みください。</p>
         <ul className="space-y-1">
