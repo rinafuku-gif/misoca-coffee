@@ -37,7 +37,7 @@ import { checkoutCopy } from "../checkout-copy";
 import { checkoutFormWire, emptyCheckoutForm, localDeliveryAllowed, readCheckoutFormDraft, validateCheckoutForm, writeCheckoutFormDraft, type CheckoutFormDraft, type FormField } from "../checkout-form";
 import { CheckoutFormFields, fieldId } from "./CheckoutForm";
 import { emptyGiftDelivery, giftDeliveryWire } from "../gift-delivery";
-import { GiftDeliveryFields } from "./GiftDeliveryFields";
+import { GiftCardSuggestions, GiftDeliveryFields } from "./GiftDeliveryFields";
 import { isAttemptConflict, isCheckoutRefused, isFormRefused, readRestartOutcome } from "../checkout-outcome";
 import { usePageStartsAtTop } from "./use-page-top";
 import { readShopItemAdd, readShopItemKey, readShopShirtCode, shopItemTarget, withoutShopItemAdd } from "../shop-item-link";
@@ -50,7 +50,14 @@ const button = purchaseUi.primary;
 function purchaseNotice(error: unknown, fallback: string) {
   return error instanceof Error && error.message === "PURCHASE_BUSY" ? checkoutCopy.busy : fallback;
 }
-export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {}) {
+async function suggestGiftCard(details: {relationship:string;occasion:string;thought:string}): Promise<string[]> {
+  const response = await fetch("/api/ec/gift-card-draft", {method:"POST",cache:"no-store",credentials:"omit",redirect:"error",
+    headers:{"content-type":"application/json"},body:JSON.stringify(details)});
+  if (!response.ok) throw Error("GIFT_CARD_DRAFT_UNAVAILABLE");
+  return (await response.json()).options;
+}
+
+export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoot?: boolean; giftCards?: boolean } = {}) {
   const [session, setSession] = useState<PurchaseSession | null>(null);
   const [roastFilter, setRoastFilter] = useState<RoastChoice | "all">("all");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -598,7 +605,17 @@ export function PurchasePanel({ shopRoot = false }: { shopRoot?: boolean } = {})
             </p>}
           </div> : busy ? <p role="status" className="text-sm text-haicha">確認しています…</p> : <button type="button" className={purchaseUi.link} disabled={busy || catalogStale} onClick={() => { void run(preview); }}>{checkoutCopy.quoteRetry}</button>}
           <CheckoutFormFields form={form} method={method} giftOnly={giftOnly} errors={shownErrors} disabled={busy} onChange={changeForm} onBlur={field => setTouched(previous => new Set(previous).add(field))} />
-          {giftInCart && giftAvailable && !needsGiftCheckout && <GiftDeliveryFields draft={giftDraft} invalid={submitted && gift === null} disabled={busy} change={setGiftDraft} />}
+          {cartHasBean && method === "shipping" && giftCards &&
+            <fieldset disabled={busy} className="space-y-3">
+              <legend className="font-medium text-konsumi">同封するメッセージカード（任意・1注文1枚）</legend>
+              <label className="block">カードのメッセージ
+                <textarea className="mt-1 block w-full rounded-sm border border-usuzumi bg-kominka-white px-3 py-2 text-base"
+                  value={form.giftCard ?? ""} rows={3} maxLength={300}
+                  onChange={event=>{const giftCard=event.target.value;changeForm(current=>({...current,giftCard}));}} />
+              </label>
+              <GiftCardSuggestions suggest={suggestGiftCard} select={giftCard=>changeForm(current=>({...current,giftCard}))} />
+            </fieldset>}
+          {giftInCart && giftAvailable && !needsGiftCheckout && <GiftDeliveryFields draft={giftDraft} invalid={submitted && gift === null} disabled={busy} change={setGiftDraft} suggest={giftCards ? suggestGiftCard : undefined} />}
           {currentQuotation?.roastBatch && <p className="bg-tsuchikabe p-3 text-sm">
             焙煎日 {batchDateText(currentQuotation.roastBatch.roastDate)} ／ {quotedMethod === "shipping" ? "発送予定日" : "受取準備予定日"} {batchDateText(currentQuotation.roastBatch.shipDate)}
           </p>}

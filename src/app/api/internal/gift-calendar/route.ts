@@ -1,5 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
-import { createGiftCalendar, GiftCalendarConflict } from "@/features/reservation/gift-calendar";
+import { createGiftCalendar, GiftCalendarConflict, giftCalendarTrial } from "@/features/reservation/gift-calendar";
 import { giftCalendarInput } from "@/features/reservation/gift-calendar-contract";
 import { getCalendarClient, getCalendarId } from "@/features/reservation/calendar-client";
 import { readPurchaseTransportBytes } from "@/features/shop/ledger/purchase-server-transport";
@@ -10,9 +10,14 @@ const json = (value: object, status = 200) => Response.json(value, { status, hea
 } });
 export async function POST(request: Request) {
   const token = process.env.MISOCA_GIFT_CALENDAR_TOKEN;
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) return json({ error: "GIFT_CALENDAR_UNAVAILABLE" }, 503);
+  const trialToken = process.env.MISOCA_GIFT_CALENDAR_TRIAL_TOKEN;
+  const configured = (value: string | undefined) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+  if (!configured(token) && !configured(trialToken)) return json({ error: "GIFT_CALENDAR_UNAVAILABLE" }, 503);
   const sent = request.headers.get("authorization")?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
-  if (!sent || !timingSafeEqual(Buffer.from(sent, "hex"), Buffer.from(token, "hex")) || request.headers.has("cookie") || request.headers.has("origin")) {
+  const authenticated = (value: string | undefined) => Boolean(sent && value && /^[a-f0-9]{64}$/.test(value)
+    && timingSafeEqual(Buffer.from(sent, "hex"), Buffer.from(value, "hex")));
+  const trial = trialToken !== token && authenticated(trialToken);
+  if ((!authenticated(token) && !trial) || request.headers.has("cookie") || request.headers.has("origin")) {
     return json({ error: "GIFT_CALENDAR_DENIED" }, 403);
   }
   if (new URL(request.url).search || request.headers.get("content-type") !== "application/json") return json({ error: "GIFT_CALENDAR_INVALID" }, 400);
@@ -24,10 +29,63 @@ export async function POST(request: Request) {
   const parsed = giftCalendarInput.safeParse(input);
   if (!parsed.success) return json({ error: "GIFT_CALENDAR_INVALID" }, 400);
   const command = parsed.data;
+  if ((command.action === "cancel-trial" || command.action === "prepare-trial" || command.action === "cleanup-trial" || command.action === "confirm-ordinary-trial") && !trial) return json({ error: "GIFT_CALENDAR_DENIED" }, 403);
   try {
     const calendar = getCalendarClient();
     const calendarId = getCalendarId();
     const timeout = { timeout: 3500, retry: false };
+    if (command.action === "prepare-trial" || command.action === "cleanup-trial") {
+      const day = giftCalendarTrial.day;
+      const targets = giftCalendarTrial.starts.map((start,index) => ({
+        id:giftCalendarTrial.eventIds[index], start:day + "T" + start + ":00+09:00",
+        end:day + (index === 0 ? "T03:30:00+09:00" : "T05:30:00+09:00"),
+      }));
+      const list = async (target: typeof targets[number]) => {
+        const result = await calendar.events.list({
+          calendarId,timeMin:target.start,timeMax:target.end,singleEvents:true,maxResults:250,
+        },timeout);
+        if (result.data.nextPageToken) throw Error("TRIAL_CALENDAR_INCOMPLETE");
+        return result.data.items ?? [];
+      };
+      const isTrial = (event: Awaited<ReturnType<typeof list>>[number], target: typeof targets[number]) =>
+        event.id === target.id && event.summary === giftCalendarTrial.title
+        && event.extendedProperties?.private?.[giftCalendarTrial.property] === giftCalendarTrial.id
+        && !event.extendedProperties?.private?.misocaRoastGiftBooking && !event.attendees?.length && !event.recurringEventId
+        && Date.parse(event.start?.dateTime ?? "") === Date.parse(target.start)
+        && Date.parse(event.end?.dateTime ?? "") === Date.parse(target.end);
+      let changed = 0;
+      if (command.action === "prepare-trial") {
+        const existing = await Promise.all(targets.map(list));
+        if (existing.some((rows,index) => rows.length && (rows.length!==1 || !isTrial(rows[0],targets[index])))) {
+          return json({error:"TRIAL_CALENDAR_CONFLICT"},409);
+        }
+        for (const [index,target] of targets.entries()) {
+          if (existing[index].length) continue;
+          if ((await list(target)).length) return json({error:"TRIAL_CALENDAR_CONFLICT"},409);
+          await calendar.events.insert({calendarId,sendUpdates:"none",requestBody:{
+            id:target.id,summary:giftCalendarTrial.title,visibility:"private",
+            start:{dateTime:target.start},end:{dateTime:target.end},reminders:{useDefault:false,overrides:[]},
+            extendedProperties:{private:{[giftCalendarTrial.property]:giftCalendarTrial.id}},
+          }},timeout);
+          changed++;
+        }
+      } else {
+        for (const target of targets) {
+          const found=(await list(target)).find(event=>event.id===target.id);
+          if (!found) continue;
+          if (!found.etag || !isTrial(found,target)) return json({error:"TRIAL_CALENDAR_CONFLICT"},409);
+          await calendar.events.delete({calendarId,eventId:target.id,sendUpdates:"none"},{
+            ...timeout,headers:{"If-Match":found.etag},
+          });
+          changed++;
+        }
+      }
+      const verified = await Promise.all(targets.map(list));
+      const agreed = command.action === "prepare-trial"
+        ? verified.every((rows,index)=>rows.length===1 && isTrial(rows[0],targets[index]))
+        : verified.every((rows,index)=>rows.every(event=>event.id!==targets[index].id));
+      return agreed ? json({changed}) : json({error:"TRIAL_CALENDAR_UNCONFIRMED"},503);
+    }
     const port = createGiftCalendar({
       async list(timeMin, timeMax) {
         const result = await calendar.events.list({ calendarId, timeMin, timeMax, singleEvents: true, maxResults: 250, orderBy: "startTime" }, timeout);
@@ -36,13 +94,21 @@ export async function POST(request: Request) {
       },
       async patch(eventId, etag, requestBody) {
         try {
-          await calendar.events.patch({ calendarId, eventId, requestBody, sendUpdates: "none" }, { ...timeout, headers: { "If-Match": etag } });
+          await calendar.events.patch({ calendarId, eventId, requestBody: trial ? { ...requestBody, reminders: { useDefault: false, overrides: [] } } : requestBody, sendUpdates: "none" }, { ...timeout, headers: { "If-Match": etag } });
         } catch (error) {
           if (error && typeof error === "object" && "code" in error && String(error.code) === "412") throw new GiftCalendarConflict();
           throw error;
         }
       },
-    });
+    }, Date.now, trial);
+    if (command.action === "confirm-ordinary-trial") {
+      // Mock payment only: reuse the Calendar write boundary without reaching Stripe,
+      // the customer confirmation, the store email, or the LINE reporting hooks.
+      return json({state:await port.confirm({action:"confirm",bookingId:giftCalendarTrial.ordinaryId,
+        guests:2,slot:command.slot,previous:null})});
+    }
+    if (command.action === "cancel") return json({ state: await port.cancel(command) });
+    if (command.action === "cancel-trial") return json({ state: await port.cancelTrial(command) });
     if (command.action === "available") return json({ slots: await port.available() });
     if (command.action === "release") return json({ state: await port.release(command) });
     return json({ state: command.action === "confirm" ? await port.confirm(command) : await port.observe(command) });

@@ -1,6 +1,6 @@
 import type { calendar_v3 } from "googleapis";
 import { describe, expect, it, vi } from "vitest";
-import { createGiftCalendar } from "../gift-calendar";
+import { createGiftCalendar, giftCalendarTrial } from "../gift-calendar";
 import { bookingState } from "../calendar-slot-state";
 
 const first = { day: "2027-03-05", start: "10:00" };
@@ -43,6 +43,53 @@ describe("焙煎体験ギフト券のカレンダー", () => {
     expect(await calendar.available()).toEqual([second]);
     expect(await calendar.confirm({ ...booking, bookingId: "misoca-gift-other" })).toBe("unavailable");
     expect(patch).toHaveBeenCalledTimes(1);
+  });
+
+  it("試験専用の2枠だけを確保・変更・取消し、通常経路と架空券以外を遮断する", async () => {
+    const day = giftCalendarTrial.day;
+    const make = (id: string, start: string) => ({
+      ...openSlot(id, day), summary: giftCalendarTrial.title,
+      start: { dateTime: day + "T" + start + ":00+09:00" },
+      extendedProperties: { private: { [giftCalendarTrial.property]: giftCalendarTrial.id } },
+    });
+    const rows = [make("first","02:00"),make("second","04:00"),make("other","06:00")];
+    const patch = vi.fn(async (id: string, etag: string, change: calendar_v3.Schema$Event) => {
+      const row = rows.find(event => event.id === id)!;
+      if (row.etag !== etag) throw Error("ETAG_CONFLICT");
+      if (change.summary) row.summary = change.summary as typeof giftCalendarTrial.title;
+      Object.assign(row.extendedProperties.private, change.extendedProperties?.private);
+      row.etag += "-next";
+    });
+    const events = {list:async () => structuredClone(rows),patch};
+    const now = () => Date.parse("2026-12-05T20:00:00+09:00");
+    const trial = createGiftCalendar(events, now, true);
+    const ordinary = createGiftCalendar(events, now);
+    const input = { ...booking, bookingId:giftCalendarTrial.id, slot:{ day, start:"02:00" } };
+    const next = { day, start:"04:00" };
+    expect(await ordinary.available()).toEqual([]);
+    expect(await trial.available()).toEqual([input.slot,next]);
+    expect(await trial.confirm({...input,bookingId:"misoca-gift-real"})).toBe("unavailable");
+    expect(await trial.confirm({...input,slot:{day,start:"06:00"}})).toBe("unavailable");
+    expect(await trial.confirm(input)).toBe("confirmed");
+    expect(await trial.confirm({...input,slot:next,previous:input.slot})).toBe("confirmed");
+    expect(await trial.cancelTrial({...input,slot:next})).toBe("canceled");
+    expect(await trial.cancelTrial({...input,slot:next})).toBe("canceled");
+    expect(patch.mock.calls.map(call=>call[0])).toEqual(["first","second","first","second"]);
+    expect(patch.mock.calls.every(call=>!call[2].attendees)).toBe(true);
+    expect(rows.every(row=>row.summary===giftCalendarTrial.title)).toBe(true);
+    expect(await trial.available()).toEqual([input.slot,next]);
+  });
+
+  it("取消の応答が失われても解除の印を読み戻し、同じ予定を二度更新しない", async () => {
+    const { calendar, events, patch, loseAck } = fixture();
+    expect(await calendar.confirm(booking)).toBe("confirmed");
+    loseAck();
+    expect(await calendar.cancel({ ...booking, action: "cancel" })).toBe("canceled");
+    expect(await calendar.cancel({ ...booking, action: "cancel" })).toBe("canceled");
+    expect(await calendar.cancel({ ...booking, action: "cancel", bookingId: "misoca-gift-other" })).toBe("unknown");
+    expect(patch).toHaveBeenCalledTimes(2);
+    expect(events[0].extendedProperties?.private?.existing).toBe("keep");
+    expect(bookingState(events[0]).state).toBe("open");
   });
 
   it("日程変更で新規枠を確かめてから古い枠を開ける", async () => {

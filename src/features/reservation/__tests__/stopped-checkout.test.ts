@@ -50,6 +50,15 @@ function send(body = input) {
   return POST(new NextRequest("https://fixture.invalid/api/reservation", { method: "POST", body: JSON.stringify(body) }));
 }
 
+it("試験枠のIDでは通常予約・決済確認・メールを実行しない", async () => {
+  vi.resetAllMocks();
+  expect((await send({...input,eventId:"a2026122802"})).status).toBe(404);
+  expect(fake.read).not.toHaveBeenCalled();
+  expect(fake.book).not.toHaveBeenCalled();
+  expect(fake.retrieve).not.toHaveBeenCalled();
+  expect(fake.notify).not.toHaveBeenCalled();
+});
+
 beforeEach(() => {
   vi.resetAllMocks();
   fake.read.mockImplementation(async (_id, options) => {

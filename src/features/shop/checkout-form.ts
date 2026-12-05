@@ -20,7 +20,7 @@ export interface CheckoutFormDraft {
   buyerName: string; buyerEmail: string; buyerPhone: string;
   sameAsBuyer: boolean; recipientName: string; recipientPhone: string;
   postalCode: string; prefecture: string; city: string; line1: string; line2: string;
-  sender: Sender; remarks: string; newsletter: boolean;
+  sender: Sender; remarks: string; newsletter: boolean; giftCard?: string;
 }
 /** メルマガは最初からオン（外せる）。下書きに残った本人の選択（false を含む）は
  * readCheckoutFormDraft がそのまま返すので、この初期値で上書きしない。 */
@@ -28,7 +28,7 @@ export const emptyCheckoutForm: CheckoutFormDraft = {
   buyerName: "", buyerEmail: "", buyerPhone: "", sameAsBuyer: true, recipientName: "", recipientPhone: "",
   postalCode: "", prefecture: "", city: "", line1: "", line2: "", sender: "buyer", remarks: "", newsletter: true,
 };
-export type FormField = Exclude<keyof CheckoutFormDraft, "sameAsBuyer" | "sender" | "newsletter">;
+export type FormField = Exclude<keyof CheckoutFormDraft, "sameAsBuyer" | "sender" | "newsletter" | "giftCard">;
 export type FormErrors = Partial<Record<FormField, string>>;
 
 const CONTROL = /[\u0000-\u001f\u007f\u2028\u2029]/g;
@@ -116,6 +116,7 @@ export const checkoutFormWireSchema = z.object({
   remarks: z.string().max(LIMITS.remarks).refine(value => value === cleanRemarks(value)),
   newsletter: z.boolean(),
   gift: giftDeliverySchema.optional(),
+  giftCard: z.string().min(1).max(300).refine(value => value === cleanRemarks(value)).optional(),
 }).strict().refine(form => (form.delivery !== null && !form.delivery.sameAsBuyer) === (form.sender !== undefined));
 export type CheckoutFormWire = z.infer<typeof checkoutFormWireSchema>;
 /** Draft → wire. Throws if the draft does not pass the rules (call validateCheckoutForm first). */
@@ -131,6 +132,7 @@ export function checkoutFormWire(form: CheckoutFormDraft, method: DeliveryMethod
     remarks: cleanRemarks(form.remarks),
     newsletter: form.newsletter,
     ...(gift ? { gift } : {}),
+    ...(!giftOnly && method === "shipping" && cleanRemarks(form.giftCard ?? "") ? {giftCard:cleanRemarks(form.giftCard ?? "")} : {}),
   });
 }
 

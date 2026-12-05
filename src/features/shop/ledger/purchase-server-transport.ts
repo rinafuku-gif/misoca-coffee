@@ -76,7 +76,7 @@ const schemas = {
   catalog, quote: quotation, checkout: z.object({ checkoutUrl: checkoutUrl.nullable(), status: purchaserStatusSchema }).strict(),
   status: z.object({ status: purchaserStatusSchema }).strict(), cancel: purchaseCancellationResultSchema, "cancel-request": cancelRequest,
   "gift-ticket": giftTicketResponseSchema,
-  "gift-line-claim": z.object({ linked: z.literal(true) }).strict(),
+  "gift-line-claim": z.object({ linked: z.literal(true), ticket: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict(),
   "gift-line-issue": z.object({ challenge: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
   webhook: z.object({ received: z.literal(true), duplicate: z.boolean().optional(), ignored: z.boolean().optional(),
     quarantined: z.boolean().optional(), reviewRequired: z.boolean().optional() }).strict(),
@@ -94,7 +94,12 @@ function publicResponse(path: string, status: number, raw: unknown) {
   // non-2xx to retry. Buyer unknown responses remain unknown, not not-created.
   if (path === PURCHASE_WEBHOOK_PATH) return denied("WEBHOOK_UNCONFIRMED", [400, 405, 415, 429].includes(status) ? status : 503);
   const parsed = z.object({ error: z.string(), orderMayExist: z.boolean().optional() }).strict().safeParse(raw);
-  if (!parsed.success || !errors.has(parsed.data.error) || ![400, 403, 404, 405, 409, 415, 429, 503].includes(status)) return unavailable();
+  if (!parsed.success || ![400, 403, 404, 405, 409, 415, 429, 503].includes(status)) return unavailable();
+  const giftDenied = status === 403 && (
+    (path === "/api/ec/purchase/gift-line-claim" && parsed.data.error === "IDENTITY_DENIED") ||
+    (path === "/api/ec/purchase/gift-ticket" && parsed.data.error === "GIFT_OPERATION_DENIED")
+  );
+  if (!errors.has(parsed.data.error) && !giftDenied) return unavailable();
   if (parsed.data.orderMayExist !== undefined && !["QUOTE_CHANGED", "OUT_OF_STOCK", "PRODUCT_UNAVAILABLE", "SHIPPING_REVIEW_REQUIRED", "SHIPPING_LIMIT_EXCEEDED"].includes(parsed.data.error)) return unavailable();
   return Response.json(parsed.data, { status, headers: privateHeaders });
 }

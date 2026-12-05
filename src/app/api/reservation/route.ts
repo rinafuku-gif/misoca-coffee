@@ -1,3 +1,4 @@
+import { giftCalendarTrial } from "@/features/reservation/gift-calendar";
 import { after, NextRequest, NextResponse } from "next/server";
 import { isSlotAvailable, bookSlot, getSlotDateTime, getGroupRemainingCapacity, IntakeStopped, ReservationSlotConflict } from "@/features/reservation/google-calendar";
 import {
@@ -59,6 +60,10 @@ export async function POST(request: NextRequest) {
       { error: "リクエスト形式が不正です" },
       { status: 400 }
     );
+  }
+
+  if (giftCalendarTrial.eventIds.some(id => id === body?.eventId)) {
+    return NextResponse.json({ error: "予約枠が見つかりません。" }, { status: 404 });
   }
 
   // 必須項目チェック（12項目 + eventId + experienceType = 14項目）

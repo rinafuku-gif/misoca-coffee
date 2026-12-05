@@ -7,8 +7,13 @@ const booking = {
 };
 export const giftCalendarInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("available") }).strict(),
+  z.object({ action: z.literal("prepare-trial") }).strict(),
+  z.object({ action: z.literal("cleanup-trial") }).strict(),
   z.object({ ...booking, action: z.literal("confirm") }).strict(),
   z.object({ ...booking, action: z.literal("observe") }).strict(),
   z.object({ ...booking, action: z.literal("release") }).strict(),
+  z.object({ ...booking, action: z.literal("cancel") }).strict(),
+  z.object({ ...booking, action: z.literal("cancel-trial") }).strict(),
+  z.object({ action: z.literal("confirm-ordinary-trial"), slot: giftSlotSchema }).strict(),
 ]);
 export const giftCalendarPath = "/api/internal/gift-calendar";

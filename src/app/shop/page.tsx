@@ -33,7 +33,7 @@ export default function ShopPage() {
   // After reopening, the same section follows the purchase panel.
   return (
     <>
-      {SHOP_PAUSED ? <ShopCatalog /> : <><PurchasePanel shopRoot /><WhyOnline /></>}
+      {SHOP_PAUSED ? <ShopCatalog /> : <><PurchasePanel shopRoot giftCards={process.env.MISOCA_GIFT_CARDS === "v1"} /><WhyOnline /></>}
       <section className="mx-auto max-w-5xl px-6 py-10 text-center">
         <h2 className="font-serif text-lg text-konsumi">焙煎体験のギフトチケット</h2>
         <p className="mt-2 text-sm text-haicha">電子チケットの贈り方と、お持ちの方のご予約方法をご案内します。</p>

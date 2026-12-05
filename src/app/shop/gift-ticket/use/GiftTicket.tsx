@@ -10,6 +10,7 @@ import { chatUrl } from "@/app/line/guide";
 const statusText = {
   open: "予約受付中", requested: "日程を受付済み。お店からの確定案内をお待ちください。",
   confirmed: "予約確定", changing: "日程変更を確認中です。お店からの確定案内をお待ちください。", used: "使用済み", expired: "有効期限切れ",
+  canceled: "予約は取り消されました。",
   held: "確認中です。お店にお問い合わせください。", void: "この券はご利用いただけません。",
 };
 type Ticket = z.infer<typeof giftTicketResponseSchema>;
@@ -17,8 +18,8 @@ type Input = z.infer<typeof giftRequestSchema>;
 const field = "mt-1 block min-h-11 w-full rounded-sm border border-usuzumi bg-kominka-white px-3 py-2 text-base";
 const unavailable = "チケットを確認できませんでした。受け取ったリンクから開くか、お店にお問い合わせください。";
 
-export function GiftTicket() {
-  const token = useRef<string | null>(null);
+export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
+  const token = useRef<string | null>(initialToken ?? null);
   const pending = useRef<Extract<Input, { action: "request" }> | null>(null);
   const submitting = useRef(false);
   const [ticket, setTicket] = useState<Ticket | null>(null);
@@ -26,7 +27,24 @@ export function GiftTicket() {
   const [notice, setNotice] = useState("");
   const [choice, setChoice] = useState("");
   const [guests, setGuests] = useState(2);
+  const [lineTrialAllowed,setLineTrialAllowed] = useState(false);
   const [lineBusy, setLineBusy] = useState(false);
+  const [changeChoice,setChangeChoice] = useState("");
+  async function changeBooking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const selected = ticket?.changeSlots?.[Number(changeChoice)];
+    if (!changeChoice || !selected || !token.current || submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const changed = await update({action:"change",token:token.current,slot:selected});
+      setTicket(changed);
+      setChangeChoice("");
+      setNotice("日程を変更しました。");
+    } catch { setNotice("変更を確定できませんでした。同じ日時で再確認するか、お店にご相談ください。"); }
+    finally { submitting.current=false; setBusy(false); }
+  }
 
   async function connectLine() {
     if (!token.current || lineBusy) return;
@@ -54,6 +72,14 @@ export function GiftTicket() {
     }
     let active = true;
     if (token.current) {
+      const hash = process.env.NEXT_PUBLIC_MISOCA_GIFT_TRIAL_TICKET_SHA256;
+      if (hash && /^[a-f0-9]{64}$/.test(hash)) {
+        void crypto.subtle.digest("SHA-256",new TextEncoder().encode(token.current)).then(bytes => {
+          const hex = Array.from(new Uint8Array(bytes),byte => byte.toString(16).padStart(2,"0")).join("");
+          if (active) setLineTrialAllowed(hex === hash);
+        }).catch(() => { if (active) setLineTrialAllowed(false); });
+      }
+
       void update({ action: "read", token: token.current }).then(value => {
         if (active) setTicket(value);
       }).catch(() => { if (active) setNotice(unavailable); })
@@ -110,8 +136,10 @@ export function GiftTicket() {
           <a className={purchaseUi.secondary} href={chatUrl} target="_blank" rel="noopener noreferrer">公式LINEを開く</a>
           <p className="text-sm text-haicha">LINEでお店に相談できます。日程はこの予約画面で選べます。</p>
         </div>}
-      {ticket.state === "confirmed" && process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" &&
-        <button className={purchaseUi.secondary} type="button" disabled={lineBusy} onClick={() => void connectLine()}>確定した予約をLINEにつなぐ</button>}
+      {!initialToken && (ticket.state === "open" || ticket.state === "confirmed") && (process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" || lineTrialAllowed) &&
+        <button className={purchaseUi.secondary} type="button" disabled={lineBusy} onClick={() => void connectLine()}>{ticket.state === "confirmed" ? "確定した予約をLINEにつなぐ" : "LINEで確認して予約に進む"}</button>}
+      {!initialToken && ticket.state === "confirmed" && token.current && (process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" || lineTrialAllowed) &&
+        <a className={purchaseUi.secondary} href={"https://liff.line.me/2013008894-eY4RKeNu#ticket="+token.current}>引換済みの予約をLINEで確認する</a>}
       <button type="button" className={`${purchaseUi.secondary} mb-6 print:hidden`} onClick={() => window.print()}>チケットを印刷する</button>
       {ticket.state === "open" && <form className="space-y-4 print:hidden" onSubmit={request}>
         <h2 className="font-serif text-lg text-konsumi">日程を申し込む</h2>
@@ -137,7 +165,16 @@ export function GiftTicket() {
         </fieldset>
         <button className={purchaseUi.primary} disabled={busy}>{pending.current ? "同じ内容で受付を確認する" : "この内容で申し込む"}</button>
       </form>}
-      <p className="mt-4 text-sm text-haicha">期限までに申し込めば、体験日は期限後でも選べます。使用前はお店に日程変更をご相談いただけます。</p>
+      {(ticket.state === "confirmed" || ticket.state === "changing") && Boolean(ticket.changeSlots?.length) && <form onSubmit={changeBooking} className="space-y-3 print:hidden">
+        <label className="block">変更先の日時（日本時間）
+          <select className={field} value={changeChoice} onChange={event=>setChangeChoice(event.target.value)} required disabled={busy}>
+            <option value="">日時を選ぶ</option>
+            {ticket.changeSlots?.map((slot,index)=><option key={slot.day+" "+slot.start} value={String(index)}>{slot.day} {slot.start}</option>)}
+          </select>
+        </label>
+        <button disabled={busy || !changeChoice} className={purchaseUi.primary}>{ticket.state === "changing" ? "変更状況を確認する" : "選んだ日時へ変更する"}</button>
+      </form>}
+      <p className="mt-4 text-sm text-haicha">使用前は、予約の前日までに日程を1回変更できます。取消・返金は、公式LINEまたはメールでお店にご相談ください。</p>
     </>}
     <p className="mt-5 print:hidden"><a href="mailto:misocacoffee@gmail.com" className={purchaseUi.link}>お店にメールで問い合わせる</a></p>
   </>;

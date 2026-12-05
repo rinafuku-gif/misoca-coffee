@@ -6,12 +6,24 @@ import { giftCalendarInput } from "./gift-calendar-contract";
 
 type Event = calendar_v3.Schema$Event;
 type Slot = z.infer<typeof giftSlotSchema>;
-type Booking = Extract<z.infer<typeof giftCalendarInput>, { action: "confirm" | "observe" | "release" }>;
+type Booking = Extract<z.infer<typeof giftCalendarInput>, { action: "confirm" | "observe" | "release" | "cancel-trial" | "cancel" }>;
 export interface GiftCalendarEvents {
   list(from: string, to: string): Promise<Event[]>;
   patch(id: string, etag: string, patch: Event): Promise<void>;
 }
 const type = "プライベート焙煎体験";
+export const giftCalendarTrial = {
+  id: "misoca-gift-calendar-trial-20261228",
+  ordinaryId: "misoca-gift-ordinary-trial-20261228",
+  title: "【動作試験・利用不可】焙煎体験ギフト予約",
+  day: "2026-12-28",
+  starts: ["02:00", "04:00"],
+  eventIds: ["a2026122802", "a2026122803"],
+  property: "misocaGiftCalendarTrial",
+} as const;
+export function isGiftCalendarTrialSlot(slot: Slot) {
+  return slot.day === giftCalendarTrial.day && giftCalendarTrial.starts.some(start => start === slot.start);
+}
 const booked = "予約済み｜焙煎体験ギフト券";
 const markerKey = "misocaRoastGiftBooking";
 const priorTitle = "misocaRoastGiftPriorTitle";
@@ -29,24 +41,38 @@ const open = (event: Event) => Boolean(event.id && event.etag && !marked(event) 
 const matches = (event: Event, booking: Booking) => own(event, booking.bookingId)
   && event.summary === booked && !event.recurringEventId && !event.attendees?.length && event.extendedProperties?.private?.[guestKey] === String(booking.guests);
 
-export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now) {
+export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, trial = false) {
+  const matchesTrial = (event: Event) => event.summary === giftCalendarTrial.title
+    && event.extendedProperties?.private?.[giftCalendarTrial.property] === giftCalendarTrial.id
+    && !event.recurringEventId && !event.attendees?.length;
+  const permittedEvent = (event: Event) => trial ? matchesTrial(event) : !event.extendedProperties?.private?.[giftCalendarTrial.property];
+  const isOpen = (event: Event) => trial ? Boolean(event.id && event.etag && matchesTrial(event) && !marked(event)) : open(event);
+  const isBooked = (event: Event, input: Booking) => trial
+    ? matchesTrial(event) && own(event, input.bookingId) && event.extendedProperties?.private?.[guestKey] === String(input.guests)
+    : matches(event, input);
+  const allowed = (input: Booking) => !trial || (
+    (input.bookingId === giftCalendarTrial.id || input.bookingId === giftCalendarTrial.ordinaryId) && input.guests === 2 && isGiftCalendarTrialSlot(input.slot)
+    && (!input.previous || isGiftCalendarTrialSlot(input.previous))
+  );
   async function at(slot: Slot) {
     const [year, month] = slot.day.split("-").map(Number);
     const bounds = calendarMonthBounds(year, month);
     const found = (await events.list(bounds.timeMin, bounds.timeMax)).filter(event => {
       const value = asSlot(event);
-      return value && value.success && same(slot, value.data) && classifyEventType(event) === type;
+      return value && value.success && same(slot, value.data)
+        && (trial || (permittedEvent(event) && classifyEventType(event) === type));
     });
-    return found.length === 1 ? found[0] : null;
+    return found.length === 1 && permittedEvent(found[0]) ? found[0] : null;
   }
   async function inspect(input: Booking) {
+    if (!allowed(input)) return { state: "unknown" } as const;
     const next = await at(input.slot);
-    if (!next || !matches(next, input)) return { state: "unknown" } as const;
+    if (!next || !isBooked(next, input)) return { state: "unknown" } as const;
     if (input.previous && !same(input.previous, input.slot)) {
       const old = await at(input.previous);
       if (!old) return { state: "unknown" } as const;
       if (own(old, input.bookingId)) {
-        if (!matches(old, input) || !old.id || !old.etag || !old.extendedProperties?.private?.[priorTitle]) return { state: "unknown" } as const;
+        if (!isBooked(old, input) || !old.id || !old.etag || !old.extendedProperties?.private?.[priorTitle]) return { state: "unknown" } as const;
         return { state: "release_required", old } as const;
       }
     }
@@ -75,27 +101,61 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now) {
       const next = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + 1, 1));
       const to = calendarMonthBounds(next.getUTCFullYear(), next.getUTCMonth() + 1).timeMax;
       const slots = (await events.list(from, to)).flatMap(event => {
-        if (!open(event) || Date.parse(event.start?.dateTime ?? "") <= now()) return [];
+        if (!permittedEvent(event) || !isOpen(event) || Date.parse(event.start?.dateTime ?? "") <= now()) return [];
         const value = asSlot(event);
-        return value && value.success ? [value.data] : [];
+        return value && value.success && (!trial || isGiftCalendarTrialSlot(value.data)) ? [value.data] : [];
       });
       return slots.filter(slot => slots.filter(other => same(other, slot)).length === 1).slice(0, 30);
     },
     observe,
     release,
+    async cancel(input: Booking): Promise<"canceled" | "unknown"> {
+      if (!allowed(input) || input.previous) return "unknown";
+      const cancellationKey = "misocaRoastGiftCanceled";
+      const canceled = (event: Event | null) => event?.extendedProperties?.private?.[cancellationKey] === input.bookingId;
+      try {
+        const event = await at(input.slot);
+        if (!event?.id || !event.etag) return "unknown";
+        if (canceled(event)) return "canceled";
+        const properties = event.extendedProperties?.private;
+        if (!isBooked(event, input) || !properties?.[priorTitle]) return "unknown";
+        const typeKey = Object.keys(slotTypeProperties(type))[0];
+        const clear = { [markerKey]: null, [guestKey]: null, [priorTitle]: null, [priorType]: null,
+          [typeKey]: properties[priorType] || null, [cancellationKey]: input.bookingId } as unknown as Record<string, string>;
+        try {
+          await events.patch(event.id, event.etag, { summary: properties[priorTitle], extendedProperties: { private: clear } });
+        } catch { /* A write may have succeeded even if the response was lost. */ }
+        const verified = await at(input.slot);
+        return verified?.id === event.id && canceled(verified) ? "canceled" : "unknown";
+      } catch { return "unknown"; }
+    },
+    async cancelTrial(input: Booking): Promise<"canceled" | "unknown"> {
+      if (!trial || !allowed(input) || input.previous) return "unknown";
+      try {
+        const event = await at(input.slot);
+        if (!event?.id || !event.etag) return "unknown";
+        if (isOpen(event)) return "canceled";
+        if (!isBooked(event,input)) return "unknown";
+        const clear = { [markerKey]: null, [guestKey]: null, [priorTitle]: null, [priorType]: null } as unknown as Record<string, string>;
+        await events.patch(event.id,event.etag,{extendedProperties:{private:clear}});
+        const verified = await at(input.slot);
+        return verified?.id === event.id && isOpen(verified) ? "canceled" : "unknown";
+      } catch { return "unknown"; }
+    },
     async confirm(input: Booking): Promise<"confirmed" | "unavailable" | "release_required" | "unknown"> {
+      if (!allowed(input)) return "unavailable";
       if (Date.parse(`${input.slot.day}T${input.slot.start}:00+09:00`) <= now()) return "unavailable";
       try {
         const next = await at(input.slot);
         const moving = input.previous && !same(input.previous, input.slot);
         const old = moving && input.previous ? await at(input.previous) : null;
-        if (moving && (!old?.id || !old.etag || !matches(old, input) || !old.extendedProperties?.private?.[priorTitle])) return "unknown";
-        if (!next || !open(next)) return next && matches(next, input) ? observe(input) : "unavailable";
+        if (moving && (!old?.id || !old.etag || !isBooked(old, input) || !old.extendedProperties?.private?.[priorTitle])) return "unknown";
+        if (!next || !isOpen(next)) return next && isBooked(next, input) ? observe(input) : "unavailable";
         const slotProperties = slotTypeProperties(type);
         const typeKey = Object.keys(slotProperties)[0];
         try {
           await events.patch(next.id!, next.etag!, {
-            summary: booked,
+            summary: trial ? giftCalendarTrial.title : booked,
             extendedProperties: { private: {
               ...slotProperties, [markerKey]: input.bookingId, [guestKey]: String(input.guests), [priorTitle]: next.summary!,
               [priorType]: next.extendedProperties?.private?.[typeKey] ?? "",
@@ -105,7 +165,7 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now) {
           return error instanceof GiftCalendarConflict ? "unavailable" : "unknown";
         }
         const verified = await at(input.slot);
-        if (!verified || !matches(verified, input) || verified.id !== next.id) return "unknown";
+        if (!verified || !isBooked(verified, input) || verified.id !== next.id) return "unknown";
         return old ? await release(input) : await observe(input);
       } catch {
         // A concurrent or ambiguous Calendar write can't be treated as a

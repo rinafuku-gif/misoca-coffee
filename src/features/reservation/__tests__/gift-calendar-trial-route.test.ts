@@ -1,0 +1,100 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { POST } from "@/app/api/internal/gift-calendar/route";
+import { giftCalendarTrial } from "../gift-calendar";
+
+const { list, patch, insert, remove } = vi.hoisted(() => ({ list: vi.fn(), patch: vi.fn(), insert: vi.fn(), remove: vi.fn() }));
+vi.mock("@/features/reservation/calendar-client", () => ({
+  getCalendarClient: () => ({ events: { list, patch, insert, delete: remove } }),
+  getCalendarId: () => "fixture-calendar",
+}));
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
+
+it("試験枠だけを招待・リマインダーなしで変更する", async () => {
+  vi.stubEnv("MISOCA_GIFT_CALENDAR_TOKEN", "b".repeat(64));
+  vi.stubEnv("MISOCA_GIFT_CALENDAR_TRIAL_TOKEN", "a".repeat(64));
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-05T12:00:00Z"));
+  const day = giftCalendarTrial.day;
+  const event = {
+    id: "fixture-slot", etag: '"fixture-etag"', summary: giftCalendarTrial.title,
+    start: { dateTime: day + "T02:00:00+09:00" },
+    end: { dateTime: day + "T03:30:00+09:00" },
+    extendedProperties: { private: { [giftCalendarTrial.property]: giftCalendarTrial.id } },
+  };
+  list.mockImplementation(async () => ({ data: { items: [structuredClone(event)] } }));
+  patch.mockImplementation(async ({ requestBody }) => {
+    Object.assign(event.extendedProperties.private, requestBody.extendedProperties.private);
+  });
+  const booking = { action:"confirm",bookingId:giftCalendarTrial.id,guests:2,slot:{day,start:"02:00"},previous:null };
+  const request = (body: object, caller = "a", extra = {}) => POST(new Request("https://fixture.example/api/internal/gift-calendar", {
+    method:"POST",headers:{ authorization:"Bearer " + caller.repeat(64),"content-type":"application/json",...extra },
+    body:JSON.stringify(body),
+  }));
+  expect((await request(booking,"c")).status).toBe(403);
+  expect((await request(booking,"a",{origin:"https://fixture.example"})).status).toBe(403);
+  expect(await (await request(booking,"b")).json()).toEqual({state:"unavailable"});
+  expect(await (await request({...booking,slot:{day,start:"06:00"}})).json()).toEqual({state:"unavailable"});
+  expect(await (await request({...booking,bookingId:"misoca-gift-other"})).json()).toEqual({state:"unavailable"});
+  expect(patch).not.toHaveBeenCalled();
+  expect(await (await request(booking)).json()).toEqual({state:"confirmed"});
+  expect(patch).toHaveBeenCalledWith(expect.objectContaining({
+    calendarId:"fixture-calendar", eventId:"fixture-slot", sendUpdates:"none",
+    requestBody:expect.objectContaining({reminders:{useDefault:false,overrides:[]}}),
+  }), expect.objectContaining({headers:{"If-Match":'"fixture-etag"'}}));
+  expect(patch.mock.calls[0][0].requestBody).not.toHaveProperty("attendees");
+  expect((await request({...booking,action:"cancel-trial"},"b")).status).toBe(403);
+  expect(await (await request({...booking,action:"cancel-trial"})).json()).toEqual({state:"canceled"});
+  expect(await (await request({...booking,action:"cancel-trial"})).json()).toEqual({state:"canceled"});
+  expect(patch).toHaveBeenCalledTimes(2);
+  expect(await (await request({action:"confirm-ordinary-trial",slot:booking.slot})).json()).toEqual({state:"confirmed"});
+  expect(await (await request(booking)).json()).toEqual({state:"unavailable"});
+  expect(patch).toHaveBeenCalledTimes(3);
+  expect(await (await request({...booking,bookingId:giftCalendarTrial.ordinaryId,action:"cancel-trial"})).json()).toEqual({state:"canceled"});
+  expect(await (await request(booking)).json()).toEqual({state:"confirmed"});
+  expect(await (await request({action:"confirm-ordinary-trial",slot:booking.slot})).json()).toEqual({state:"unavailable"});
+  expect(patch).toHaveBeenCalledTimes(5);
+
+});
+
+
+it("2枠だけを作り、無関係な予定を変えずに片付ける", async () => {
+  vi.stubEnv("MISOCA_GIFT_CALENDAR_TRIAL_TOKEN", "a".repeat(64));
+  type Event = { id: string; etag: string; start: { dateTime: string } };
+  const rows = new Map<string, Event>();
+  list.mockImplementation(async ({timeMin}) => ({data:{items:[...rows.values()].filter(row=>row.start.dateTime===timeMin)}}));
+  insert.mockImplementation(async ({requestBody}) => {
+    rows.set(requestBody.id,{...requestBody,etag:'"v1"'});
+  });
+  remove.mockImplementation(async ({eventId}) => { rows.delete(eventId); });
+  const run = (action: string) => POST(new Request("https://fixture.example/api/internal/gift-calendar", {
+    method:"POST",headers:{authorization:"Bearer " + "a".repeat(64),"content-type":"application/json"},
+    body:JSON.stringify({action}),
+  }));
+  const conflict = {id:"existing",etag:"existing",start:{dateTime:giftCalendarTrial.day+"T04:00:00+09:00"}};
+  rows.set(conflict.id,conflict);
+  expect((await run("prepare-trial")).status).toBe(409);
+  expect(insert).not.toHaveBeenCalled();
+  rows.delete(conflict.id);
+  expect(await (await run("prepare-trial")).json()).toEqual({changed:2});
+  expect(await (await run("prepare-trial")).json()).toEqual({changed:0});
+  for (const [inserted] of insert.mock.calls) {
+    expect(inserted.sendUpdates).toBe("none");
+    expect(inserted.requestBody).toMatchObject({
+      summary:giftCalendarTrial.title,visibility:"private",reminders:{useDefault:false,overrides:[]},
+    });
+    expect(inserted.requestBody).not.toHaveProperty("attendees");
+  }
+  rows.set(conflict.id,conflict);
+  expect(await (await run("cleanup-trial")).json()).toEqual({changed:2});
+  expect(await (await run("cleanup-trial")).json()).toEqual({changed:0});
+  expect([...rows.values()]).toEqual([conflict]);
+  for (const [deleted,opts] of remove.mock.calls) {
+    expect(deleted.sendUpdates).toBe("none");
+    expect(opts.headers).toEqual({"If-Match":'"v1"'});
+  }
+});
