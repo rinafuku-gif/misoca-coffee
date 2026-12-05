@@ -20,6 +20,7 @@ import { addCatalogItemToCart, cartAddNotice } from "../purchase-session";
 import { readMoreCatalogPages } from "../purchase-catalog";
 import { isRoastingTicketGuests, isRoastingTicketLine, roastingTicketParty, roastingTicketSku } from "../roasting-ticket-tier";
 import { cartSubtotal, drawerLines, quantityAfterAdd } from "../bean-cart";
+import { reportPublicCheckout, reportPublicCommerce } from "@/features/discovery/commerce-events";
 import { BeanCard, type BeanItem } from "./BeanCard";
 import { clearExperienceCartPurpose } from "../experience-cart-purpose";
 import { beanPurchaseRecommendations } from "../gift-purchase-recommendations";
@@ -304,6 +305,7 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
     purchaserStatusSchema.parse(result.body.status);
     if (result.body.checkoutUrl === null) { window.location.assign("/shop/success"); return; }
     if (typeof result.body.checkoutUrl !== "string" || !allowedCheckoutLocation(result.body.checkoutUrl, location.origin)) throw new Error("CHECKOUT_DESTINATION_INVALID");
+    if (shopRoot && isNewPurchase) reportPublicCheckout();
     window.location.assign(result.body.checkoutUrl);
   }
   function newPurchaseKey() {
@@ -414,6 +416,7 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
     const weight = session?.cart.find(line => line.skuId === item.skuId)?.grams;
     const next = quantityAfterAdd(item, qtyOf(item.skuId));
     if (next === null || !(weight === undefined ? quantity(item.skuId, next) : quantity(item.skuId, 1, weight + 300))) return false;
+    reportPublicCommerce("add_to_cart", item);
     setAdded(item.skuId); clearTimeout(addedTimer.current); addedTimer.current = setTimeout(() => setAdded(null), 1200);
     return true;
   }
@@ -579,7 +582,7 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
                 ) && <li key={item.skuId} data-sku={item.skuId} className={linkedSku === item.skuId ? "outline outline-2 outline-offset-8 outline-gold-dark" : undefined}><ScrollReveal delay={(i % 3) * 0.1} className="h-full">
                   <BeanCard item={item} quantity={qtyOf(item.skuId)} blocked={blocked} batchClosed={batchClosed && isBatchedBean(item.skuId)} added={added === item.skuId}
                     imageFailed={failedImages.has(item.skuId)} onImageError={() => failImage(item.skuId)}
-                    onOpen={() => { setDetailCartNotice(""); setDetailRecommendationCatalog(null); setDetailSku(item.skuId); }} onAdd={() => addOne(item)} />
+                    onOpen={() => { reportPublicCommerce("view_item", item); setDetailCartNotice(""); setDetailRecommendationCatalog(null); setDetailSku(item.skuId); }} onAdd={() => addOne(item)} />
                 </ScrollReveal></li>)}
               </ul>
             </section>)}
@@ -620,6 +623,7 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
           try {
             const result = addCatalogItemToCart(sessionStorage, item);
             if (result === "added") {
+              reportPublicCommerce("add_to_cart", item);
               const updated = readPurchaseSession(sessionStorage);
               setSession(updated);
               setQuotation(null);

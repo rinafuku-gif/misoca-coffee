@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { reportPublicCommerce } from "@/features/discovery/commerce-events";
 import { readBeanDisplays, type BeanDisplay } from "@/features/shop/bean-display";
 import { giftPurchaseRecommendations } from "@/features/shop/gift-purchase-recommendations";
 import { CartRecommendations, cartRecommendationLink } from "@/features/shop/components/CartRecommendations";
@@ -29,7 +30,8 @@ export function GiftPurchase({ purpose = "gift" }: { purpose?: "self" | "gift" }
         }
         const catalog = await readMoreCatalogPages(first);
         const product = roastingGiftProduct(catalog);
-        if (active) setAvailability(product ? { state: "open", product, catalog } : { state: "stopped" });
+        if (!active) return;
+        setAvailability(product ? { state: "open", product, catalog } : { state: "stopped" });
       } catch {
         if (active) setAvailability({ state: "unavailable" });
       }
@@ -37,6 +39,10 @@ export function GiftPurchase({ purpose = "gift" }: { purpose?: "self" | "gift" }
     void load();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (availability.state === "open") reportPublicCommerce("view_item", availability.product);
+  }, [availability]);
 
   useEffect(() => {
     if (!added) return;
@@ -63,6 +69,7 @@ export function GiftPurchase({ purpose = "gift" }: { purpose?: "self" | "gift" }
         return;
       }
       if (isTicket) saveExperienceCartPurpose(sessionStorage, product.skuId, purpose);
+      reportPublicCommerce("add_to_cart", product);
       setNotice("");
       setCartMessage(product.name + "をカートに入れました。");
       setAdded(true);
