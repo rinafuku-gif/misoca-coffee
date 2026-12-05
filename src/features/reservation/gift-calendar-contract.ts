@@ -3,7 +3,7 @@ import { giftSlotSchema } from "../shop/gift-ticket-contract";
 
 const booking = {
   bookingId: z.string().regex(/^misoca-gift-[A-Za-z0-9_-]{1,128}$/),
-  slot: giftSlotSchema, guests: z.number().int().min(1).max(4), previous: giftSlotSchema.nullable(),
+  slot: giftSlotSchema, guests: z.number().int().min(1).max(9), previous: giftSlotSchema.nullable(),
 };
 export const giftCalendarInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("available") }).strict(),

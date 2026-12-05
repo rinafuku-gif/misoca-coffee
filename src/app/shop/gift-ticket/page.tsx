@@ -57,7 +57,7 @@ export default function GiftTicketPage() {
                 <span className="text-sm text-haicha ml-2">（税込）</span>
               </p>
               <p className="text-xs text-haicha mb-8">
-                電子チケット・2名まで
+                電子チケット・2名までの料金。3名目から1名につき ¥4,400。10名以上は要相談。
               </p>
 
               <p className="text-sm text-haicha leading-[2] tracking-wide mb-8">

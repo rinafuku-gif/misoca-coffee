@@ -18,6 +18,7 @@ import { catalogProductSchema, catalogSchema, postPurchase as post, roastingGift
 import { lineShopSource } from "../line-shop-source";
 import { addCatalogItemToCart, cartAddNotice } from "../purchase-session";
 import { readMoreCatalogPages } from "../purchase-catalog";
+import { isRoastingTicketGuests, isRoastingTicketLine, roastingTicketParty, roastingTicketSku } from "../roasting-ticket-tier";
 import { cartSubtotal, drawerLines, quantityAfterAdd } from "../bean-cart";
 import { BeanCard, type BeanItem } from "./BeanCard";
 import { clearExperienceCartPurpose } from "../experience-cart-purpose";
@@ -172,7 +173,11 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
   const giftInCart = currentQuotation?.items.some(item => item.kind === "gift") ?? false;
   const needsGiftCheckout = shopRoot && giftInCart;
   const giftOnly = giftInCart && currentQuotation?.items.every(item => item.kind === "gift") === true;
-  const giftAvailable = !giftInCart || currentQuotation?.items.every(item => item.kind !== "gift" || item.skuId === catalog?.roastingGiftSku && item.unitPrice === 8800);
+  const giftAvailable = !giftInCart || currentQuotation?.items.every(item => item.kind !== "gift" || Boolean(catalog?.roastingGiftSku && isRoastingTicketLine(catalog.roastingGiftSku,{...item,price:item.unitPrice})));
+  const giftSku = catalog?.roastingGiftSku;
+  const partyChoices = giftSku && catalog ? catalog.items.filter(item => item.maxQuantity > 0
+    && isRoastingTicketLine(giftSku,{...item,price:item.unitPrice}))
+    .sort((a,b) => roastingTicketParty(giftSku,a.skuId)! - roastingTicketParty(giftSku,b.skuId)!) : [];
   const gift = giftInCart ? giftDeliveryWire(giftDraft) : undefined;
   async function send(action: string, body: unknown, campaign?: string) {
     const result = campaign ? await post(action, body, campaign) : await post(action, body);
@@ -219,13 +224,29 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
       const cart = session.cart.filter(l => l.skuId !== skuId); if (value > 0) cart.push({ skuId, quantity: value, ...(grams === undefined ? {} : { grams }) });
       save({ ...session, cart }); setQuotation(null); setNotice("");
       if (value === 0) {
-        if (skuId === catalog?.roastingGiftSku) { clearExperienceCartPurpose(sessionStorage); setGiftDraft(emptyGiftDelivery); }
+        if (giftSku && roastingTicketParty(giftSku,skuId) !== undefined && !cart.some(line=>roastingTicketParty(giftSku,line.skuId) !== undefined)) { clearExperienceCartPurpose(sessionStorage); setGiftDraft(emptyGiftDelivery); }
         const pruned = roastDraft.filter(item => item.skuId !== skuId);
         setRoastDraft(pruned);
         try { saveRoastDraft(sessionStorage, pruned); } catch { /* Removed lines are also filtered before checkout. */ }
       }
       return true;
     } catch { setNotice("カートを保存できません。内容を保持できるまで決済は始めません。"); return false; }
+  }
+  function chooseParty(currentSku: string, guests: number) {
+    if (!giftSku || !session || busy || session.attempt || !isRoastingTicketGuests(guests)) return;
+    const nextSku = roastingTicketSku(giftSku,guests);
+    if (currentSku === nextSku) return;
+    const item = partyChoices.find(product=>product.skuId===nextSku);
+    const current = session.cart.find(line=>line.skuId===currentSku);
+    if (!item || !current) return;
+    const quantity = current.quantity + (session.cart.find(line=>line.skuId===nextSku)?.quantity ?? 0);
+    if (quantity>item.maxQuantity) { setNotice("その人数のチケットを追加できる在庫がありません。"); return; }
+    try {
+      const cart = session.cart.filter(line=>line.skuId!==currentSku && line.skuId!==nextSku);
+      save({...session,cart:[...cart,{skuId:nextSku,quantity}]});
+      setQuotation(null);
+      setNotice("");
+    } catch { setNotice("人数を保存できませんでした。もう一度お選びください。"); }
   }
   function chooseRoast(skuId: string, level?: RoastLevel) {
     if (!session || session.attempt || busy || !isRoastBean(skuId) || !session.cart.some(line => line.skuId === skuId)) return;
@@ -623,6 +644,18 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
             <span className="min-w-0 break-words">{item.name} <span className="text-haicha">{item.unit} × {item.quantity}</span></span>
             <span className="shrink-0">{money(item.unitPrice * item.quantity)}</span>
           </li>)}</ul>
+          {giftSku && partyChoices.length>1 && session.cart.filter(line=>roastingTicketParty(giftSku,line.skuId)!==undefined).map(line=>
+            <label key={line.skuId} className="block text-sm">
+              焙煎体験チケットの人数{line.quantity>1 ? `（1枚あたり・${line.quantity}枚）` : ""}
+              <select className="mt-1 block w-full rounded-sm border border-usuzumi bg-kominka-white px-3 py-2"
+                value={roastingTicketParty(giftSku,line.skuId)} disabled={busy || Boolean(session.attempt)}
+                onChange={event=>chooseParty(line.skuId,Number(event.target.value))}>
+                {partyChoices.map(item=><option key={item.skuId} value={roastingTicketParty(giftSku,item.skuId)}>
+                  {roastingTicketParty(giftSku,item.skuId)}名 ／ {money(item.unitPrice)}
+                </option>)}
+              </select>
+              <span className="mt-2 block text-haicha">10名以上はお店にご相談ください。</span>
+            </label>)}
           <RoastPreferenceFields
             items={lines.flatMap(line => line.item ? [{
               skuId: line.skuId,

@@ -65,6 +65,9 @@ export default function ExperiencePage() {
                 <h3 className="mb-6 font-serif text-xl text-konsumi">{plan.title}</h3>
                 <p className="mb-1 text-4xl font-light text-gold">{PERSONAL_PLAN_PRICE}</p>
                 <p className="mb-6 text-xs text-haicha">{pricing.personalPlan.priceNote}</p>
+                <p className="mb-5 text-sm text-haicha">
+                  3名からは1名追加ごとに ¥4,400。購入手続きで人数を選べます。10名以上はお店にご相談ください。
+                </p>
                 <p className="mb-5 text-sm text-haicha">{plan.note}</p>
                 <ul className="mb-8 space-y-3 text-left text-sm text-haicha">
                   {pricing.personalPlan.features.slice(0, -1).map(feature => <li key={feature}>{feature}</li>)}

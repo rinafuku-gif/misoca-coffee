@@ -16,7 +16,7 @@ export const giftPreferenceSchema = z.discriminatedUnion("kind", [
 export const giftRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("read"), token: giftTokenSchema }).strict(),
   z.object({ action: z.literal("change"), token: giftTokenSchema, slot: giftSlotSchema }).strict(),
-  z.object({ action: z.literal("request"), token: giftTokenSchema, requestId: z.uuid(), guests: z.number().int().min(1).max(2), preference: giftPreferenceSchema, contact: experienceBookingContact, proxy: z.enum(["purchaser", "attendee"]).optional() }).strict(),
+  z.object({ action: z.literal("request"), token: giftTokenSchema, requestId: z.uuid(), guests: z.number().int().min(1).max(9), preference: giftPreferenceSchema, contact: experienceBookingContact, proxy: z.enum(["purchaser", "attendee"]).optional() }).strict(),
 ]);
 export const giftTicketResponseSchema = z.object({
   code: z.string().regex(/^MC-[A-F0-9]{48}$/),
@@ -28,5 +28,6 @@ export const giftTicketResponseSchema = z.object({
   slots: z.array(giftSlotSchema).max(30),
   changeSlots: z.array(giftSlotSchema).max(30).optional(),
   canGift: z.boolean().optional(),
+  purchasedGuests: z.number().int().min(1).max(9).optional(),
   preparationUrl: z.string().regex(/^\/experience\/preparation#form=[A-Za-z0-9_-]{40,512}$/).optional(),
 }).strict();

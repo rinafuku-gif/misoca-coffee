@@ -102,7 +102,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
       }
 
       void update({ action: "read", token: token.current }).then(value => {
-        if (active) setTicket(value);
+        if (active) { setTicket(value); setGuests(value.purchasedGuests ?? 2); }
       }).catch(() => { if (active) setNotice(unavailable); })
         .finally(() => { if (active) setBusy(false); });
     } else {
@@ -220,10 +220,13 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
           </label>)}
           <label className="block">参加人数
             <select className={field} value={guests} onChange={event => setGuests(Number(event.target.value))}>
-              {[1, 2].map(count => <option key={count} value={count}>{count}名</option>)}
+              {Array.from({length:ticket.purchasedGuests ?? 2},(_,index)=>index+1).map(count => <option key={count} value={count}>{count}名</option>)}
             </select>
           </label>
-          <p className="text-sm text-haicha">1枚で2名まで。3名以上をご希望の場合はお店にお問い合わせください。</p>
+          <p className="text-sm text-haicha">
+            {ticket.purchasedGuests ? `このチケットは${ticket.purchasedGuests}名までご利用いただけます。` :
+              "1枚で2名まで。3名以上をご希望の場合はお店にお問い合わせください。"}
+          </p>
         </fieldset>
         <button className={purchaseUi.primary} disabled={busy}>{pending.current ? "同じ内容で受付を確認する" : "この内容で申し込む"}</button>
       </form>}
