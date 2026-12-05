@@ -10,7 +10,7 @@ import { GiftPurchase } from "./GiftPurchase";
 
 export const metadata = shareMetadata({
   title: "焙煎体験ギフトチケット",
-  description: "三十日珈琲の古民家で楽しむ焙煎体験の電子ギフトチケット。贈り方と、受け取った方のご予約方法をご案内します。",
+  description: "三十日珈琲の古民家で楽しむ焙煎体験の電子チケット。ご自身用にも、贈り物にもお使いいただけます。",
   image: "/images/experience/gallery-1.jpg",
 });
 
@@ -50,23 +50,19 @@ export default function GiftTicketPage() {
                 Gift Ticket
               </p>
               <h1 className="font-serif text-2xl md:text-3xl text-konsumi tracking-wider font-light mb-4 leading-[1.5]">
-                古民家で憧れの焙煎体験
+                焙煎体験ギフトチケット
               </h1>
-              <p className="text-xs text-haicha mb-6">電子チケット</p>
 
               <p className="text-4xl font-light text-gold mb-2">
                 ¥8,800
                 <span className="text-sm text-haicha ml-2">（税込）</span>
               </p>
               <p className="text-xs text-haicha mb-8">
-                送料無料・電子チケット
+                電子チケット・2名まで
               </p>
 
               <p className="text-sm text-haicha leading-[2] tracking-wide mb-8">
-                三十日珈琲でのコーヒー焙煎体験のギフトチケットです。
-                <br />
-                父の日・記念日・誕生日・敬老の日・クリスマス、
-                お祝いごとなどに日頃の感謝の気持ちを込めて贈っていただけると嬉しいです。
+                古民家で楽しむコーヒー焙煎体験です。ご自身用にも、贈り物にもお使いいただけます。
               </p>
 
               <GiftPurchase />
@@ -78,83 +74,24 @@ export default function GiftTicketPage() {
         </div>
       </section>
 
-      {/* How to Gift */}
-      <section className="bg-tsuchikabe py-20 md:py-28 overflow-hidden">
+      <section className="bg-tsuchikabe py-20 md:py-28 overflow-hidden" aria-labelledby="gift-how-to">
         <div className="max-w-3xl mx-auto px-4 md:px-8">
           <ScrollReveal>
-            <p className="text-[11px] tracking-[0.5em] text-gold/70 font-light text-center mb-6 uppercase">
-              How to Gift
-            </p>
-            <h2 className="font-serif text-xl md:text-2xl text-center text-konsumi tracking-wider font-light mb-6">
-              贈り方
+            <h2 id="gift-how-to" className="font-serif text-xl md:text-2xl text-center text-konsumi tracking-wider font-light mb-6">
+              使い方
             </h2>
-            <div className="w-16 h-px bg-gold mx-auto mb-14" />
+            <div className="w-16 h-px bg-gold mx-auto mb-10" />
           </ScrollReveal>
-
-          {/* For the Giver */}
           <ScrollReveal delay={0.15}>
-            <div className="bg-white rounded-sm p-8 md:p-10 mb-8">
-              <h3 className="font-serif text-lg text-konsumi tracking-wider font-light mb-6">
-                贈る方へ
-              </h3>
-              <p className="text-sm text-haicha leading-[2] tracking-wide mb-6">
-                電子チケット購入後、下記の流れでお渡しする方へ送ってください。
-              </p>
-              <ol className="space-y-4">
-                <li className="flex gap-4">
-                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gold/10 text-karekusa text-xs flex items-center justify-center font-medium">
-                    1
-                  </span>
-                  <p className="text-sm text-haicha leading-[2] tracking-wide pt-0.5">
-                    オンラインで購入できるときは、券を自分で受け取るか、相手のメールに直接届けるかを選べます。
-                  </p>
-                </li>
-                <li className="flex gap-4">
-                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gold/10 text-karekusa text-xs flex items-center justify-center font-medium">
-                    2
-                  </span>
-                  <p className="text-sm text-haicha leading-[2] tracking-wide pt-0.5">
-                    ご自身で受け取った場合は、チケットの案内を贈る相手にお渡しください。
-                  </p>
-                </li>
-                <li className="flex gap-4">
-                  <span className="flex-shrink-0 w-7 h-7 rounded-full bg-gold/10 text-karekusa text-xs flex items-center justify-center font-medium">
-                    3
-                  </span>
-                  <p className="text-sm text-haicha leading-[2] tracking-wide pt-0.5">
-                    贈られた方が三十日珈琲へ直接ご予約いただきます
-                  </p>
-                </li>
+            <div className="bg-white rounded-sm p-6 md:p-10">
+              <ol className="list-decimal space-y-4 pl-6 text-sm text-haicha leading-[2] tracking-wide marker:text-karekusa">
+                <li>購入すると、電子チケットがメールで届きます。贈る場合は、相手のメールアドレスへ直接届けることもできます。</li>
+                <li>届いたチケットを開くと、公開中の空き日時をその場で予約できます。</li>
+                <li>ほかの日程をご希望の場合は、<a href={lineAccount.href} target="_blank" rel="noopener noreferrer"
+                  className="text-karekusa underline underline-offset-4">公式LINE</a>か<a href="mailto:misocacoffee@gmail.com"
+                  className="text-karekusa underline underline-offset-4">メール</a>でご相談ください。</li>
               </ol>
-              <p className="text-xs text-haicha mt-6">
-                予約は、ご購入日の6か月後の同じ日の終わりまで（日本時間）にお申し込みください。同じ日がない月は月末までです。体験日は期限後でも選べます。
-              </p>
-            </div>
-          </ScrollReveal>
-
-          {/* For the Receiver */}
-          <ScrollReveal delay={0.25}>
-            <div className="bg-white rounded-sm p-8 md:p-10">
-              <h3 className="font-serif text-lg text-konsumi tracking-wider font-light mb-6">
-                贈られた方へ
-              </h3>
-              <p className="text-sm text-haicha leading-[2] tracking-wide mb-6">
-                チケットに予約リンクがある場合は、リンクから日程をお申し込みください。LINE公式アカウント、メール、InstagramのDMでもご相談いただけます。
-                使用前は、予約の前日までに日程を1回変更できます。
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <a
-                  href={lineAccount.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 bg-[#06C755] hover:bg-[#05b04c] text-sumi px-5 py-3 text-xs tracking-[0.15em] transition-all duration-500"
-                >
-                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63h2.386c.346 0 .627.285.627.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.63-.63.346 0 .628.285.628.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314" />
-                  </svg>
-                  LINEで予約する
-                </a>
-              </div>
+              <p className="mt-6 text-sm text-haicha">有効期限は購入日から6か月です。期限内にご予約ください。</p>
             </div>
           </ScrollReveal>
         </div>
@@ -307,14 +244,11 @@ export default function GiftTicketPage() {
         <div className="max-w-3xl mx-auto px-4 md:px-8 text-center">
           <ScrollReveal>
             <h2 className="font-serif text-xl md:text-2xl text-white tracking-wider font-light mb-6">
-              大切な方に、焙煎体験を贈る
+              ご自身にも、大切な方にも
             </h2>
-            <p className="text-white/60 text-sm leading-[2] tracking-wide mb-10">
-              電子チケットを受け取った方は、券のご案内から焙煎体験の日程をお申し込みいただけます。
-            </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <a href="#gift-purchase" className="inline-flex min-h-11 items-center justify-center bg-gold px-8 py-4 text-xs tracking-[0.2em] text-sumi hover:bg-gold-dark">
-                購入方法を確認する
+                チケットの購入へ
               </a>
               <Link
                 href="/shop"
