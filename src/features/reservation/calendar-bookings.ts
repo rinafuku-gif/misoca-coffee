@@ -1,7 +1,7 @@
 import { bookingContact, dueExperienceReminder, experienceBookingContact, type ExperienceReminderBooking } from "./experience-reminders";
 import { createHash } from "node:crypto";
 import type { calendar_v3 } from "googleapis";
-import { bookingState, reservationTitleParts } from "./calendar-slot-state";
+import { bookingState, reservationTitleParts, toDateString, toTimeString } from "./calendar-slot-state";
 import { bookingListSchema } from "./booking-share-contract";
 import { GROUP_MAX_GUESTS } from "./group-reservation-constants";
 
@@ -107,4 +107,28 @@ export function directCalendarReminderBookings(events: readonly calendar_v3.Sche
 
 export function previewDirectCalendarReminders(events: readonly calendar_v3.Schema$Event[], at: number) {
   return directCalendarReminderBookings(events).filter(booking => dueExperienceReminder(booking,at)).length;
+}
+
+
+// Server-side customer projection. Never return the cancellation token or LINE ID.
+export function customerCalendarActivity(events: readonly calendar_v3.Schema$Event[]) {
+  const rows = [];
+  for (const event of events) {
+    if (!event.start?.dateTime || event.extendedProperties?.private?.misocaRoastGiftBooking
+        || event.extendedProperties?.private?.misocaGiftCalendarTrial) continue;
+    const { type } = bookingState(event);
+    if (type !== "プライベート焙煎体験" && type !== "グループ焙煎体験") continue;
+    const happenedAt = Math.min(Date.parse(event.start.dateTime), Date.parse(event.updated ?? event.start.dateTime));
+    if (!Number.isFinite(happenedAt)) continue;
+    for (const person of confirmedCalendarContacts(event)) {
+      const contact = experienceBookingContact.safeParse({realName:person.name,email:person.email});
+      if (!contact.success) continue;
+      const line = directCalendarLineProfile(event, person.ref);
+      rows.push({recordId:person.ref,email:contact.data.email.toLowerCase(),name:contact.data.realName,
+        happenedAt,kind:type === "グループ焙煎体験" ? "group_booking" : "direct_booking",
+        state:"confirmed",day:toDateString(event.start.dateTime),start:toTimeString(event.start.dateTime),
+        guests:person.guests,lineName:line?.displayName ?? null,lineLinked:line ? 1 : 0});
+    }
+  }
+  return rows;
 }

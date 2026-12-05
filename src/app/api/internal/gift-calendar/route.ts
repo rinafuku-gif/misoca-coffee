@@ -1,10 +1,10 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { createGiftCalendar, GiftCalendarConflict, giftCalendarTrial } from "@/features/reservation/gift-calendar";
 import { giftCalendarInput } from "@/features/reservation/gift-calendar-contract";
 import { getCalendarClient, getCalendarId } from "@/features/reservation/calendar-client";
 import { readPurchaseTransportBytes } from "@/features/shop/ledger/purchase-server-transport";
 
-import { previewDirectCalendarReminders } from "@/features/reservation/calendar-bookings";
+import { customerCalendarActivity, previewDirectCalendarReminders } from "@/features/reservation/calendar-bookings";
 
 export const runtime = "nodejs";
 const json = (value: object, status = 200) => Response.json(value, { status, headers: {
@@ -36,6 +36,30 @@ export async function POST(request: Request) {
     const calendar = getCalendarClient();
     const calendarId = getCalendarId();
     const timeout = { timeout: 3500, retry: false };
+    if (command.action === "customer-history") {
+      const ownerBridge = process.env.MISOCA_PURCHASE_SERVER_KEY;
+      if (trial || !configured(ownerBridge)) return json({error:"GIFT_CALENDAR_DENIED"},403);
+      const now = Date.now();
+      const scopes = [now, now - 60_000].map(at => createHmac("sha256",ownerBridge!)
+        .update("misoca:customer-history:" + Math.floor(at / 60_000)).digest());
+      if (!scopes.some(scope=>timingSafeEqual(scope,Buffer.from(command.proof,"hex")))) {
+        return json({error:"GIFT_CALENDAR_DENIED"},403);
+      }
+      const events = [];
+      let pageToken: string | undefined;
+      for (let page = 0; page < 8; page++) {
+        const data = (await calendar.events.list({calendarId,singleEvents:true,maxResults:250,pageToken,
+          timeMin:new Date(now-730*86_400_000).toISOString(),timeMax:new Date(now+366*86_400_000).toISOString()},timeout)).data;
+        events.push(...data.items ?? []);
+        pageToken = data.nextPageToken ?? undefined;
+        if (!pageToken) {
+          const rows = customerCalendarActivity(events);
+          if (rows.length <= 1000) return json({rows});
+          break;
+        }
+      }
+      return json({error:"CUSTOMER_HISTORY_INCOMPLETE"},503);
+    }
     if (command.action === "reminder-preview") {
       if (trial) return json({error:"GIFT_CALENDAR_DENIED"},403);
       if (Math.abs(command.at-Date.now()) > 30 * 60_000) return json({error:"GIFT_CALENDAR_INVALID"},400);

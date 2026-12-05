@@ -7,6 +7,7 @@ const booking = {
 };
 export const giftCalendarInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("available") }).strict(),
+  z.object({ action: z.literal("customer-history"), proof: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
   z.object({ action: z.literal("reminder-preview"), at:z.number().int().positive() }).strict(),
   z.object({ action: z.literal("prepare-trial") }).strict(),
   z.object({ action: z.literal("cleanup-trial") }).strict(),

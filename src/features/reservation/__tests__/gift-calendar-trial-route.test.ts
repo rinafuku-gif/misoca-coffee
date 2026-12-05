@@ -98,3 +98,38 @@ it("2枠だけを作り、無関係な予定を変えずに片付ける", async 
     expect(opts.headers).toEqual({"If-Match":'"v1"'});
   }
 });
+
+it("requires both server proofs for customer data and sends no operational writes", async () => {
+  const { createHmac } = await import("node:crypto");
+  const purchaseKey = "e".repeat(64);
+  vi.stubEnv("MISOCA_GIFT_CALENDAR_TOKEN", "b".repeat(64));
+  vi.stubEnv("MISOCA_GIFT_CALENDAR_TRIAL_TOKEN", "a".repeat(64));
+  vi.stubEnv("MISOCA_PURCHASE_SERVER_KEY", purchaseKey);
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(new Date("2026-12-06T01:00:00Z"));
+  const proof = createHmac("sha256",purchaseKey).update("misoca:customer-history:"+Math.floor(Date.now()/60000)).digest("hex");
+  const request = (key:string,value:string) => POST(new Request("https://fixture.example/api/internal/gift-calendar", {
+    method:"POST",headers:{authorization:"Bearer "+key.repeat(64),"content-type":"application/json"},
+    body:JSON.stringify({action:"customer-history",proof:value}),
+  }));
+  expect((await request("a",proof)).status).toBe(403);
+  expect((await request("b","f".repeat(64))).status).toBe(403);
+  expect(list).not.toHaveBeenCalled();
+  const description = ["【予約者情報】","お名前: 架空","フリガナ: カクウ","メールアドレス: fixture@example.invalid",
+    "電話番号: 00000000000","生年月日: 2000-01-01","住所: 架空","来店交通手段: 徒歩",
+    "体験種別: プライベート焙煎体験","来店人数: 2名","コーヒーを飲む頻度: 毎日",
+    "焙煎体験の有無: なし","好きなコーヒー: なし","きっかけ: 架空","",
+    "cancellationToken:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"].join("\n");
+  list.mockResolvedValue({data:{items:[{id:"fixture-booked",summary:"予約済み｜架空",description,
+    updated:"2026-12-05T12:00:00Z",start:{dateTime:"2026-12-13T10:00:00+09:00"},end:{dateTime:"2026-12-13T12:00:00+09:00"}}]}});
+  const result = await request("b",proof);
+  expect(result.status).toBe(200);
+  const body = await result.json();
+  expect(body.rows).toMatchObject([{email:"fixture@example.invalid",kind:"direct_booking",guests:2}]);
+  const json = JSON.stringify(body);
+  expect(json).not.toContain("cancellationToken");
+  expect(json).not.toContain("00000000000");
+  expect(patch).not.toHaveBeenCalled();
+  expect(insert).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
+});
