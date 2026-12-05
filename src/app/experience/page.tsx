@@ -84,7 +84,7 @@ export default function ExperiencePage() {
                 <h3 className="font-serif text-xl text-konsumi mb-6">
                   グループ焙煎レッスン
                 </h3>
-                <p className="text-4xl md:text-5xl font-light text-gold mb-1">
+                <p className="mb-1 text-4xl font-light text-gold">
                   {GROUP_PLAN_PRICE}
                 </p>
                 <p className="text-xs text-haicha mb-10">{pricing.groupPlan.priceNote}</p>
@@ -106,7 +106,7 @@ export default function ExperiencePage() {
             </ScrollReveal>
           </div>
 
-          <div className="mx-auto mt-8 max-w-md"><GiftAvailability /></div>
+          <div className="mx-auto mt-8 max-w-md text-center"><GiftAvailability /></div>
 
           <ScrollReveal delay={0.3}>
             <div className="max-w-3xl mx-auto mt-14 space-y-3">
