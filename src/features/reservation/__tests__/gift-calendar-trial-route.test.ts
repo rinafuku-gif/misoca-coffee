@@ -107,13 +107,19 @@ it("requires both server proofs for customer data and sends no operational write
   vi.stubEnv("MISOCA_PURCHASE_SERVER_KEY", purchaseKey);
   vi.useFakeTimers({toFake:["Date"]});
   vi.setSystemTime(new Date("2026-12-06T01:00:00Z"));
-  const proof = createHmac("sha256",purchaseKey).update("misoca:customer-history:"+Math.floor(Date.now()/60000)).digest("hex");
-  const request = (key:string,value:string) => POST(new Request("https://fixture.example/api/internal/gift-calendar", {
+  const scope = {action:"history",email:"fixture@example.invalid"};
+  const sign = (at:number, email:string) => createHmac("sha256",purchaseKey)
+    .update(JSON.stringify(["misoca:customer-history:v2",at,"history",email])).digest("hex");
+  const at = Date.now();
+  const proof = sign(at, scope.email);
+  const request = (key:string,value:string, email=scope.email, timestamp=at) => POST(new Request("https://fixture.example/api/internal/gift-calendar", {
     method:"POST",headers:{authorization:"Bearer "+key.repeat(64),"content-type":"application/json"},
-    body:JSON.stringify({action:"customer-history",proof:value}),
+    body:JSON.stringify({action:"customer-history",at:timestamp,scope:{...scope,email},proof:value}),
   }));
   expect((await request("a",proof)).status).toBe(403);
   expect((await request("b","f".repeat(64))).status).toBe(403);
+  expect((await request("b",proof,"other@example.invalid")).status).toBe(403);
+  expect((await request("b",sign(at-31_000,scope.email),scope.email,at-31_000)).status).toBe(403);
   expect(list).not.toHaveBeenCalled();
   const description = ["【予約者情報】","お名前: 架空","フリガナ: カクウ","メールアドレス: fixture@example.invalid",
     "電話番号: 00000000000","生年月日: 2000-01-01","住所: 架空","来店交通手段: 徒歩",
@@ -126,6 +132,8 @@ it("requires both server proofs for customer data and sends no operational write
   expect(result.status).toBe(200);
   const body = await result.json();
   expect(body.rows).toMatchObject([{email:"fixture@example.invalid",kind:"direct_booking",guests:2}]);
+  const other = await request("b",sign(at,"other@example.invalid"),"other@example.invalid");
+  expect(await other.json()).toEqual({rows:[]});
   const json = JSON.stringify(body);
   expect(json).not.toContain("cancellationToken");
   expect(json).not.toContain("00000000000");

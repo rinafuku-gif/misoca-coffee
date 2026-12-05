@@ -7,7 +7,11 @@ const booking = {
 };
 export const giftCalendarInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("available") }).strict(),
-  z.object({ action: z.literal("customer-history"), proof: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
+  z.object({ action: z.literal("customer-history"), at: z.number().int().positive(),
+    scope: z.discriminatedUnion("action", [
+      z.object({action:z.literal("search"),query:z.string().trim().max(128)}).strict(),
+      z.object({action:z.literal("history"),email:z.string().trim().max(254).pipe(z.email())}).strict(),
+    ]), proof: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
   z.object({ action: z.literal("reminder-preview"), at:z.number().int().positive() }).strict(),
   z.object({ action: z.literal("prepare-trial") }).strict(),
   z.object({ action: z.literal("cleanup-trial") }).strict(),

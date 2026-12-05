@@ -40,9 +40,11 @@ export async function POST(request: Request) {
       const ownerBridge = process.env.MISOCA_PURCHASE_SERVER_KEY;
       if (trial || !configured(ownerBridge)) return json({error:"GIFT_CALENDAR_DENIED"},403);
       const now = Date.now();
-      const scopes = [now, now - 60_000].map(at => createHmac("sha256",ownerBridge!)
-        .update("misoca:customer-history:" + Math.floor(at / 60_000)).digest());
-      if (!scopes.some(scope=>timingSafeEqual(scope,Buffer.from(command.proof,"hex")))) {
+      const { scope, at } = command;
+      const condition = scope.action === "search" ? scope.query : scope.email;
+      const signature = createHmac("sha256",ownerBridge!)
+        .update(JSON.stringify(["misoca:customer-history:v2", at, scope.action, condition])).digest();
+      if (at > now + 5_000 || at < now - 30_000 || !timingSafeEqual(signature, Buffer.from(command.proof,"hex"))) {
         return json({error:"GIFT_CALENDAR_DENIED"},403);
       }
       const events = [];
@@ -53,9 +55,23 @@ export async function POST(request: Request) {
         events.push(...data.items ?? []);
         pageToken = data.nextPageToken ?? undefined;
         if (!pageToken) {
-          const rows = customerCalendarActivity(events);
-          if (rows.length <= 1000) return json({rows});
-          break;
+          const term = condition.toLowerCase();
+          const matching = customerCalendarActivity(events)
+            .filter(row => scope.action === "history" ? row.email === term
+              : row.email.includes(term) || row.name.toLowerCase().includes(term))
+            .sort((a,b) => b.happenedAt - a.happenedAt || a.recordId.localeCompare(b.recordId));
+          if (scope.action === "history") {
+            return matching.length <= 150 ? json({rows:matching}) : json({error:"CUSTOMER_HISTORY_INCOMPLETE"},503);
+          }
+          const seen = new Set<string>();
+          const rows = [];
+          for (const row of matching) {
+            if (seen.has(row.email)) continue;
+            seen.add(row.email);
+            rows.push({...row,lineName:null,lineLinked:0});
+            if (rows.length === 101) break;
+          }
+          return json({rows});
         }
       }
       return json({error:"CUSTOMER_HISTORY_INCOMPLETE"},503);
