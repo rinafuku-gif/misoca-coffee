@@ -54,7 +54,7 @@ export function operatorBookingContact(contact: BookingContact) {
 type Stage = "week" | "day";
 type Outcome = "accepted" | "rejected" | "unknown";
 type Claim = "claimed" | Outcome;
-type Booking = {
+export type ExperienceReminderBooking = {
   id: string;
   kind: "gift" | "direct";
   revision: number;
@@ -69,7 +69,7 @@ function tokyoDayStart(at: number) {
   return Math.floor((at + shift) / dayMs) * dayMs - shift;
 }
 
-export function dueExperienceReminder(booking: Booking, now: number): Stage | null {
+export function dueExperienceReminder(booking: ExperienceReminderBooking, now: number): Stage | null {
   if (booking.state !== "confirmed" || now < booking.changedAt || now >= booking.startsAt) return null;
   const visitDay = tokyoDayStart(booking.startsAt);
   for (const [stage, days] of [["week", 7], ["day", 1]] as const) {
@@ -82,7 +82,7 @@ export function dueExperienceReminder(booking: Booking, now: number): Stage | nu
   return null;
 }
 
-export function experienceReminderCopy(booking: Booking, stage: Stage) {
+export function experienceReminderCopy(booking: ExperienceReminderBooking, stage: Stage) {
   const date = tokyo.format(booking.startsAt);
   const when = stage === "week" ? "1週間前" : "前日";
   const guidance = [
@@ -104,7 +104,7 @@ export function experienceReminderCopy(booking: Booking, stage: Stage) {
 }
 
 type ReminderTransaction = {
-  readBooking(): Promise<Booking | null>;
+  readBooking(): Promise<ExperienceReminderBooking | null>;
   readOutcome(key: string): Promise<Claim | null>;
   writeOutcome(key: string, outcome: Claim): Promise<void>;
 };

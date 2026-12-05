@@ -4,6 +4,8 @@ import { giftCalendarInput } from "@/features/reservation/gift-calendar-contract
 import { getCalendarClient, getCalendarId } from "@/features/reservation/calendar-client";
 import { readPurchaseTransportBytes } from "@/features/shop/ledger/purchase-server-transport";
 
+import { previewDirectCalendarReminders } from "@/features/reservation/calendar-bookings";
+
 export const runtime = "nodejs";
 const json = (value: object, status = 200) => Response.json(value, { status, headers: {
   "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer",
@@ -34,6 +36,20 @@ export async function POST(request: Request) {
     const calendar = getCalendarClient();
     const calendarId = getCalendarId();
     const timeout = { timeout: 3500, retry: false };
+    if (command.action === "reminder-preview") {
+      if (trial) return json({error:"GIFT_CALENDAR_DENIED"},403);
+      if (Math.abs(command.at-Date.now()) > 30 * 60_000) return json({error:"GIFT_CALENDAR_INVALID"},400);
+      const jst = new Date(command.at + 9 * 3_600_000).toISOString().slice(0, 10);
+      const today = Date.parse(jst + "T00:00:00+09:00");
+      const days = await Promise.all([1,7].map(async day => {
+        const timeMin = new Date(today + day * 86_400_000).toISOString();
+        const timeMax = new Date(today + (day+1) * 86_400_000).toISOString();
+        const page = await calendar.events.list({calendarId,timeMin,timeMax,singleEvents:true,maxResults:250},timeout);
+        if (page.data.nextPageToken) throw Error("REMINDER_CALENDAR_INCOMPLETE");
+        return page.data.items ?? [];
+      }));
+      return json({due:previewDirectCalendarReminders(days.flat(),command.at)});
+    }
     if (command.action === "prepare-trial" || command.action === "cleanup-trial") {
       const day = giftCalendarTrial.day;
       const targets = giftCalendarTrial.starts.map((start,index) => ({

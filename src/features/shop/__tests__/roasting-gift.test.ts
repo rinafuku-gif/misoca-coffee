@@ -34,7 +34,9 @@ describe("焙煎体験ギフトの購入入口", () => {
     const token = "a".repeat(64);
     expect(dropUnmeasured({ url: `https://site.invalid/shop/gift-ticket/use#ticket=${token}` })).toBeNull();
     expect(giftRequestSchema.safeParse({ action: "request", token, requestId: "122f5199-a522-4a12-8fd3-0962d39685e3", guests: 2,
-      preference: { kind: "preferred", days: ["2027-07-10"] } }).success).toBe(true);
+      preference: { kind: "preferred", days: ["2027-07-10"] }, contact:{realName:"架空予約者",email:"visit@example.invalid"} }).success).toBe(true);
+    expect(giftRequestSchema.safeParse({ action:"request", token, requestId:"122f5199-a522-4a12-8fd3-0962d39685e3", guests:2,
+      preference:{kind:"preferred",days:["2027-07-10"]} }).success).toBe(false);
     expect(giftTicketResponseSchema.safeParse({ code: "MC-" + "A".repeat(48), expiresOn: "2027-06-01", state: "open", availability: "known",
       slots: [], buyerEmail: "order@example.invalid" }).success).toBe(false);
   });

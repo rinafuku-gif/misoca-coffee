@@ -1,3 +1,4 @@
+import { bookingContact, dueExperienceReminder, experienceBookingContact, type ExperienceReminderBooking } from "./experience-reminders";
 import { createHash } from "node:crypto";
 import type { calendar_v3 } from "googleapis";
 import { bookingState, reservationTitleParts } from "./calendar-slot-state";
@@ -10,7 +11,7 @@ const fields = [
 ];
 const tokenPattern = /^cancellationToken:([a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12})$/i;
 
-export function calendarBookings(event: calendar_v3.Schema$Event) {
+function confirmedCalendarContacts(event: calendar_v3.Schema$Event) {
   if (!event.id || event.status && event.status !== "confirmed") return [];
   const { type, state } = bookingState(event);
   if (!type || !["booked", "full"].includes(state)) return [];
@@ -42,10 +43,45 @@ export function calendarBookings(event: calendar_v3.Schema$Event) {
       after.some(line => !/^(?:stripePaymentIntentId:pi_[A-Za-z0-9]+|original(?:Start|End):[0-9T:+.Z-]+)$/.test(line))) return [];
     const token = tokenPattern.exec(matchingTokens[0])![1];
     const ref = createHash("sha256").update("misoca-booking-v1\0").update(event.id + "\0" + token).digest("hex");
-    bookings.push({ ref, name, maskedEmail: Array.from(email)[0] + "…@" + email.split("@")[1], guests });
+    bookings.push({ ref, name, email, guests });
   }
   const count = new Set(bookings.map(booking => booking.ref)).size;
   if (count !== bookings.length || isGroup && detail !== `${bookings.reduce((sum, b) => sum + b.guests, 0)}/${GROUP_MAX_GUESTS}名`) return [];
+  return bookings;
+}
+
+export function calendarBookings(event: calendar_v3.Schema$Event) {
+  const bookings = confirmedCalendarContacts(event).map(({ email, ...person }) => ({
+    ...person, maskedEmail: Array.from(email)[0] + "…@" + email.split("@")[1],
+  }));
   const result = bookingListSchema.safeParse({ bookings });
   return result.success ? result.data.bookings : [];
+}
+
+
+/** Only a count leaves the authenticated calendar bridge. Existing direct
+ * bookings have no separate confirmation timestamp, so use the most recent
+ * calendar update conservatively when deciding the one-week reminder. */
+export function directCalendarReminderBookings(events: readonly calendar_v3.Schema$Event[]) {
+  const bookings: ExperienceReminderBooking[] = [];
+  const seen = new Set<string>();
+  for (const event of events) {
+    if (event.extendedProperties?.private?.misocaRoastGiftBooking) continue;
+    const startsAt = Date.parse(event.start?.dateTime ?? "");
+    const changedAt = Date.parse(event.updated ?? "");
+    if (!Number.isFinite(startsAt) || !Number.isFinite(changedAt)) continue;
+    for (const person of confirmedCalendarContacts(event)) {
+      if (seen.has(person.ref)) continue;
+      const contact = experienceBookingContact.safeParse({realName:person.name,email:person.email});
+      if (!contact.success) continue;
+      seen.add(person.ref);
+      bookings.push({id:person.ref,kind:"direct",state:"confirmed",revision:1,startsAt,changedAt,
+        contact:bookingContact(contact.data,null)});
+    }
+  }
+  return bookings;
+}
+
+export function previewDirectCalendarReminders(events: readonly calendar_v3.Schema$Event[], at: number) {
+  return directCalendarReminderBookings(events).filter(booking => dueExperienceReminder(booking,at)).length;
 }

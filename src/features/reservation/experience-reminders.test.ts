@@ -135,3 +135,32 @@ describe("焙煎体験の予約者とリマインド", () => {
     expect(f.email).not.toHaveBeenCalled();
   });
 });
+
+describe("直接予約のカレンダー確認", () => {
+  it("成立済みの直接予約だけを数え、ギフト・取消・重複を除く", async () => {
+    const { calendarBookings, directCalendarReminderBookings, previewDirectCalendarReminders } = await import("./calendar-bookings");
+    const event = {
+      id:"calendar-fixture", status:"confirmed", summary:"予約済み｜架空 予約者",
+      updated:"2026-12-10T09:00:00+09:00",
+      start:{dateTime:"2026-12-20T14:30:00+09:00"}, end:{dateTime:"2026-12-20T16:00:00+09:00"},
+      description:[
+        "【予約者情報】","お名前: 架空 予約者","フリガナ: カクウ","メールアドレス: visitor@example.invalid",
+        "電話番号: 架空","生年月日: 架空","住所: 架空","来店交通手段: 架空","体験種別: プライベート焙煎体験",
+        "来店人数: 2名","コーヒーを飲む頻度: 架空","焙煎体験の有無: 架空","好きなコーヒー: 架空","きっかけ: 架空",
+        "","cancellationToken:123e4567-e89b-42d3-a456-426614174000",
+      ].join("\n"),
+    };
+    expect(calendarBookings(event)[0]?.maskedEmail).toBe("v…@example.invalid");
+    const gift = {...event,id:"fixture-gift",extendedProperties:{private:{misocaRoastGiftBooking:"fixture"}}};
+    expect(previewDirectCalendarReminders([event,event,gift,{...event,id:"fixture-cancel",status:"cancelled"}],week)).toBe(1);
+    expect(previewDirectCalendarReminders([{...event,updated:"2026-12-15T10:00:00+09:00"}],week)).toBe(0);
+    expect(previewDirectCalendarReminders([{...event,updated:"2026-12-15T10:00:00+09:00"}],day)).toBe(1);
+    const [fromCalendar] = directCalendarReminderBookings([event]);
+    const f = fixture("direct",false);
+    f.update(fromCalendar);
+    expect(await f.run()).toBe("accepted");
+    expect(await f.run()).toBe("skipped");
+    expect(f.email).toHaveBeenCalledTimes(1);
+    expect(f.email.mock.calls[0][0]).toBe("visitor@example.invalid");
+  });
+});

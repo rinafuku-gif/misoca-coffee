@@ -6,6 +6,7 @@ import { z } from "zod";
 import { giftRequestSchema, giftTicketResponseSchema, giftTokenSchema } from "@/features/shop/gift-ticket-contract";
 import { postPurchase } from "@/features/shop/purchase-catalog";
 import { purchaseUi } from "@/features/shop/components/purchase-ui";
+import { experienceBookingContact } from "@/features/reservation/experience-reminders";
 import { chatUrl } from "@/app/line/guide";
 
 const statusText = {
@@ -99,9 +100,14 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
     const preference = selected ? { kind: "slot", slot: selected } : {
       kind: "preferred", days: ["day1", "day2", "day3"].map(key => String(values.get(key) ?? "")).filter(Boolean),
     };
+    const contact = experienceBookingContact.safeParse({ realName: values.get("realName"), email: values.get("email") });
+    if (!pending.current && !contact.success) {
+      setNotice("予約される方の氏名とメールアドレスを入力してください。");
+      return;
+    }
     const draft = pending.current
       ? giftRequestSchema.safeParse(pending.current)
-      : giftRequestSchema.safeParse({ action: "request", token: token.current, requestId: crypto.randomUUID(), guests, preference });
+      : giftRequestSchema.safeParse({ action: "request", token: token.current, requestId: crypto.randomUUID(), guests, preference, contact: contact.data });
     if (!draft.success || draft.data.action !== "request") {
       setNotice("候補を1つ選ぶか、希望日を重複しないように1〜3日入れてください。");
       return;
@@ -145,6 +151,12 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
       {ticket.state === "open" && <form className="space-y-4 print:hidden" onSubmit={request}>
         <h2 className="font-serif text-lg text-konsumi">日程を申し込む</h2>
         <fieldset disabled={busy || pending.current !== null} className="space-y-3">
+          <label className="block">予約される方の氏名
+            <input className={field} name="realName" autoComplete="name" maxLength={120} required />
+          </label>
+          <label className="block">予約される方のメールアドレス
+            <input className={field} name="email" type="email" autoComplete="email" maxLength={254} required />
+          </label>
           {ticket.availability === "unknown" && <p>空き枠を取得できませんでした。希望日をお知らせください。</p>}
           {ticket.availability === "known" && !ticket.slots.length && <p>表示できる空き枠がありません。希望日をお知らせください。</p>}
           {ticket.slots.length > 0 && <label className="block">候補日時（日本時間）

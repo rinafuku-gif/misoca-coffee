@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { experienceBookingContact } from "../reservation/experience-reminders";
 
 export const giftLinkPath = "/shop/gift-ticket/use";
 export const giftTokenSchema = z.string().regex(/^[a-f0-9]{64}$/);
@@ -15,7 +16,7 @@ export const giftPreferenceSchema = z.discriminatedUnion("kind", [
 export const giftRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("read"), token: giftTokenSchema }).strict(),
   z.object({ action: z.literal("change"), token: giftTokenSchema, slot: giftSlotSchema }).strict(),
-  z.object({ action: z.literal("request"), token: giftTokenSchema, requestId: z.uuid(), guests: z.number().int().min(1).max(4), preference: giftPreferenceSchema }).strict(),
+  z.object({ action: z.literal("request"), token: giftTokenSchema, requestId: z.uuid(), guests: z.number().int().min(1).max(4), preference: giftPreferenceSchema, contact: experienceBookingContact }).strict(),
 ]);
 export const giftTicketResponseSchema = z.object({
   code: z.string().regex(/^MC-[A-F0-9]{48}$/),
