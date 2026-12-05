@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 
 interface Props {
+  offerLineLink?: boolean;
   stripeCheckoutSessionId: string;
   reportLineBooking: boolean;
   eventId: string;
@@ -33,6 +34,20 @@ export function ReservationCompleteClient(props: Props) {
   const [slotDate, setSlotDate] = useState<string>("");
   const [slotStartTime, setSlotStartTime] = useState<string>("");
   const [slotEndTime, setSlotEndTime] = useState<string>("");
+  const [lineBusy,setLineBusy] = useState(false);
+  const [lineNotice,setLineNotice] = useState("");
+  async function connectLine() {
+    setLineBusy(true);
+    setLineNotice("");
+    try {
+      const response=await fetch("/api/reservation/line",{method:"POST",cache:"no-store",credentials:"omit",
+        headers:{"content-type":"application/json"},body:JSON.stringify({action:"issue",eventId:props.eventId,cancellationToken:props.cancellationToken})});
+      const body=response.ok ? await response.json() : null;
+      if (!body?.challenge || !/^[A-Za-z0-9_-]{1,1200}\.[a-f0-9]{64}$/.test(body.challenge)) throw Error();
+      location.assign("https://liff.line.me/2013008894-eY4RKeNu#reservation="+body.challenge);
+    } catch { setLineNotice("LINEの案内を開けませんでした。ご予約内容はメールでも確認できます。"); }
+    finally { setLineBusy(false); }
+  }
   const hasCalledRef = useRef(false);
 
   useEffect(() => {
@@ -219,6 +234,12 @@ export function ReservationCompleteClient(props: Props) {
               {props.name} 様（{props.numberOfGuests}名）
             </p>
           </div>
+
+          {props.offerLineLink && <div className="mb-5">
+            <button type="button" className="inline-flex min-h-11 items-center bg-karekusa px-6 py-2 text-white"
+              onClick={()=>void connectLine()} disabled={lineBusy}>LINEで受け取る</button>
+            {lineNotice && <p role="status" className="text-sm text-haicha">{lineNotice}</p>}
+          </div>}
 
           <p className="text-sm text-haicha leading-loose mb-4">
             ご予約ありがとうございます。

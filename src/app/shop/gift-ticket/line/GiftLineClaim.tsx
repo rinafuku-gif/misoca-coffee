@@ -12,7 +12,7 @@ export function GiftLineClaim() {
   const inputRef = useRef<ReturnType<typeof readGiftLineInput>>(null);
   const sdk = useRef<ReturnType<typeof initialize> | null>(null);
   const [state, setState] = useState("LINEを確認しています…");
-  const [inputStatus, setInputStatus] = useState<"checking" | "ready" | "missing">("checking");
+  const [inputStatus, setInputStatus] = useState<"checking" | "ready" | "missing" | "linked">("checking");
   const [busy, setBusy] = useState(false);
   const [ticket, setTicket] = useState<string | null>(null);
   async function initialize() {
@@ -50,17 +50,21 @@ export function GiftLineClaim() {
         setState("LINEアプリで、予約の確認画面から開き直してください。");
         return;
       }
-      const reply = await fetch("/api/ec/purchase/gift-line-claim", {
+      const direct = "reservation" in input;
+      const path = direct ? "/api/reservation/line" : "/api/ec/purchase/gift-line-claim";
+      const body = direct ? {action:"claim",challenge:input.reservation,credential} : {...input,credential};
+      const reply = await fetch(path, {
         method:"POST", headers:{"content-type":"application/json"}, credentials:"omit", cache:"no-store",
-        redirect:"error", signal:AbortSignal.timeout(8500), body:JSON.stringify({ ...input, credential }),
+        redirect:"error", signal:AbortSignal.timeout(8500), body:JSON.stringify(body),
       });
       const claim = reply.ok ? await reply.json() : null;
-      if (claim?.linked !== true || typeof claim.ticket !== "string" || !/^[a-f0-9]{64}$/.test(claim.ticket)) {
+      if (claim?.linked !== true || (!direct && (typeof claim.ticket !== "string" || !/^[a-f0-9]{64}$/.test(claim.ticket)))) {
         setState("LINEとの接続を確認できませんでした。公式アカウントの友だち追加と予約の状態を確認してください。");
         return;
       }
       inputRef.current = null;
-      setTicket(claim.ticket);
+      if (direct) setInputStatus("linked");
+      else setTicket(claim.ticket);
       setState("予約をLINEにつなぎました。");
     } catch {
       setState("接続を確認できませんでした。元の予約画面から状態を確認してください。");

@@ -155,6 +155,32 @@ describe("直接予約のカレンダー確認", () => {
     expect(previewDirectCalendarReminders([event,event,gift,{...event,id:"fixture-cancel",status:"cancelled"}],week)).toBe(1);
     expect(previewDirectCalendarReminders([{...event,updated:"2026-12-15T10:00:00+09:00"}],week)).toBe(0);
     expect(previewDirectCalendarReminders([{...event,updated:"2026-12-15T10:00:00+09:00"}],day)).toBe(1);
+    const { createDirectReservationLine } = await import("./direct-reservation-line");
+    let current: typeof event & {etag:string; extendedProperties?:{private:Record<string,string>}}={...event,etag:"one"};
+    let at=week, linkedWrites=0;
+    const service=createDirectReservationLine({key:"a".repeat(64),now:()=>at,
+      event:async()=>current, verify:async proof=>proof==="fixture-other" ? {...identity,subject:"U"+"b".repeat(32)} : identity,
+      write:async (_id,etag,fields)=>{expect(etag).toBe(current.etag);linkedWrites++;current={...current,etag:"two",extendedProperties:{private:fields}};},
+    });
+    const token="123e4567-e89b-42d3-a456-426614174000";
+    expect(await service.issue(event.id,"123e4567-e89b-42d3-a456-426614174001")).toBeNull();
+    const challenge=await service.issue(event.id,token);
+    expect(challenge).toBeTruthy();
+    expect(challenge).not.toContain(token);
+    expect(await service.claim(challenge!,"fixture-proof")).toBe(true);
+    expect(await service.claim(challenge!,"fixture-proof")).toBe(true);
+    expect(await service.claim(challenge!,"fixture-other")).toBe(false);
+    expect(linkedWrites).toBe(1);
+    expect(calendarBookings(current)[0]).toMatchObject({lineDisplayName:identity.displayName});
+    expect(calendarBookings(current)[0]).not.toHaveProperty("subject");
+    const [linkedBooking] = directCalendarReminderBookings([current]);
+    const linkedRunner=fixture("direct",false);
+    linkedRunner.update(linkedBooking);
+    expect(await linkedRunner.run()).toBe("accepted");
+    expect(linkedRunner.line).toHaveBeenCalledOnce();
+    expect(linkedRunner.email).not.toHaveBeenCalled();
+    at += 5*60_000;
+    expect(await service.claim(challenge!,"fixture-proof")).toBe(false);
     const [fromCalendar] = directCalendarReminderBookings([event]);
     const f = fixture("direct",false);
     f.update(fromCalendar);

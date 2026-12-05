@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 
-import { lineAccount } from "@/shared/ui/social-accounts";
+import { ExperienceTicketUsage } from "./ExperienceTicketUsage";
 import { shareMetadata } from "@/shared/seo/share-metadata";
 import { GiftAvailability } from "./GiftAvailability";
 import { GiftPurchase } from "./GiftPurchase";
@@ -84,14 +84,7 @@ export default function GiftTicketPage() {
           </ScrollReveal>
           <ScrollReveal delay={0.15}>
             <div className="bg-white rounded-sm p-6 md:p-10">
-              <ol className="list-decimal space-y-4 pl-6 text-sm text-haicha leading-[2] tracking-wide marker:text-karekusa">
-                <li>購入すると、電子チケットがメールで届きます。贈る場合は、相手のメールアドレスへ直接届けることもできます。</li>
-                <li>届いたチケットを開くと、公開中の空き日時をその場で予約できます。</li>
-                <li>ほかの日程をご希望の場合は、<a href={lineAccount.href} target="_blank" rel="noopener noreferrer"
-                  className="text-karekusa underline underline-offset-4">公式LINE</a>か<a href="mailto:misocacoffee@gmail.com"
-                  className="text-karekusa underline underline-offset-4">メール</a>でご相談ください。</li>
-              </ol>
-              <p className="mt-6 text-sm text-haicha">有効期限は購入日から6か月です。期限内にご予約ください。</p>
+              <ExperienceTicketUsage />
             </div>
           </ScrollReveal>
         </div>

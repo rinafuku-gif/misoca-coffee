@@ -171,10 +171,10 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
           </label>)}
           <label className="block">参加人数
             <select className={field} value={guests} onChange={event => setGuests(Number(event.target.value))}>
-              {[1, 2, 3, 4].map(count => <option key={count} value={count}>{count}名</option>)}
+              {[1, 2].map(count => <option key={count} value={count}>{count}名</option>)}
             </select>
           </label>
-          <p className="text-sm text-haicha">1枚で2名まで。3名以上は1名追加ごとに4,400円。追加分のお支払い方法は、お店からお伝えします。</p>
+          <p className="text-sm text-haicha">1枚で2名まで。3名以上をご希望の場合はお店にお問い合わせください。</p>
         </fieldset>
         <button className={purchaseUi.primary} disabled={busy}>{pending.current ? "同じ内容で受付を確認する" : "この内容で申し込む"}</button>
       </form>}

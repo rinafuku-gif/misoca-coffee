@@ -7,6 +7,7 @@ export const bookingListSchema = z.object({
     ref: bookingRefSchema,
     name: z.string().min(1).max(120),
     maskedEmail: z.string().max(260),
+    lineDisplayName:z.string().min(1).max(120).optional(),
     guests: z.number().int().positive(),
   }).strict()).max(12),
 }).strict();

@@ -57,7 +57,7 @@ const FORM_LABEL: Partial<Record<keyof FormValues, string>> = {
 
 // ─── コンポーネント ───────────────────────────────────────────────────────────
 
-export function ReservationFlow() {
+export function ReservationFlow({ hidePrivate = false }: {hidePrivate?:boolean} = {}) {
   const [step, setStep] = useState<Step>(1);
   const [prevStep, setPrevStep] = useState<Step>(1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -277,7 +277,7 @@ export function ReservationFlow() {
                     日程を選択してください
                   </h3>
                 </div>
-                <Calendar onDateSelect={handleDateSelect} />
+                <Calendar onDateSelect={handleDateSelect} hidePrivate={hidePrivate} />
                 {selectedDate && (
                   <motion.div
                     initial={{ opacity: 0, y: 8 }}

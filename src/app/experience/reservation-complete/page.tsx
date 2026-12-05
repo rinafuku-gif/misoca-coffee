@@ -75,6 +75,7 @@ export default async function ReservationCompletePage({
 
   return (
     <ReservationCompleteClient
+      offerLineLink={/^[a-f0-9]{64}$/.test(process.env.MISOCA_DIRECT_RESERVATION_LINE_KEY ?? "")}
       stripeCheckoutSessionId={session_id}
       reportLineBooking={Boolean(reservationLineCampaign(sessionData.metadata.lineCampaign))}
       eventId={eventId}

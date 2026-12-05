@@ -40,7 +40,7 @@ export function ExperienceClientSections() {
                 Reservation
               </p>
               <h2 className="font-serif text-xl md:text-2xl text-white tracking-wider font-light mb-6">
-                ご予約
+                グループ・出張のご予約
               </h2>
               <p className="text-white/65 leading-loose max-w-md mx-auto text-sm">
                 カレンダーから日程・時間枠を選び、
@@ -52,7 +52,7 @@ export function ExperienceClientSections() {
           </ScrollReveal>
 
           <ScrollReveal delay={0.2}>
-            <ReservationFlow />
+            <ReservationFlow hidePrivate />
           </ScrollReveal>
 
           <ScrollReveal delay={0.4}>

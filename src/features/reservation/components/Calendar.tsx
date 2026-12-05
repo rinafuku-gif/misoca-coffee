@@ -8,6 +8,7 @@ import { experienceLabels } from "../slot-management-contract";
 // ─── 型 ─────────────────────────────────────────────────────────────────────
 
 interface CalendarProps {
+  hidePrivate?:boolean;
   onDateSelect: (date: string, slots: CalendarSlot[]) => void;
 }
 
@@ -57,7 +58,7 @@ function getUniqueTypes(slots: CalendarSlot[]): ExperienceType[] {
 
 // ─── コンポーネント ───────────────────────────────────────────────────────────
 
-export function Calendar({ onDateSelect }: CalendarProps) {
+export function Calendar({ onDateSelect, hidePrivate = false }: CalendarProps) {
   const today = new Date();
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth() + 1);
@@ -78,6 +79,7 @@ export function Calendar({ onDateSelect }: CalendarProps) {
       const data = (await res.json()) as { slots: CalendarSlot[] };
       const grouped: MonthSlots = {};
       for (const slot of data.slots) {
+        if (hidePrivate && slot.experienceType === "プライベート焙煎体験") continue;
         if (!grouped[slot.date]) {
           grouped[slot.date] = [];
         }
@@ -89,7 +91,7 @@ export function Calendar({ onDateSelect }: CalendarProps) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [hidePrivate]);
 
   useEffect(() => {
     fetchSlots(year, month);

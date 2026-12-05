@@ -142,6 +142,10 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
         if (!result.ok) throw new Error("CATALOG_UNAVAILABLE");
         let loaded = catalogSchema.parse(result.body);
         const search = window.location.search;
+        const experience = new URLSearchParams(search).get("experience");
+        if (live && !shopRoot && !saved.attempt && readShopItemKey(search) === "roasting-gift" && experience === "gift") {
+          setGiftDraft({ ...emptyGiftDelivery, destination:"recipient" });
+        }
         const linked = shopRoot && !saved.attempt && !readShopItemAdd(search) ? readShopItemKey(search) : null;
         if (!shopRoot && new URLSearchParams(search).get("cart") === "1" && !saved.attempt && saved.cart.length) {
           loaded = await readMoreCatalogPages(loaded).catch(() => loaded);

@@ -12,6 +12,7 @@ type Availability = { state: "loading" | "stopped" | "unavailable" } | { state: 
 
 export function GiftPurchase() {
   const [availability, setAvailability] = useState<Availability>({ state: "loading" });
+  const [purpose, setPurpose] = useState<"self" | "gift">("gift");
   const [added, setAdded] = useState(false);
   const [notice, setNotice] = useState("");
   const [cartMessage, setCartMessage] = useState("");
@@ -67,7 +68,18 @@ export function GiftPurchase() {
     {availability.state === "loading" && <p role="status" className="mb-4 text-sm text-haicha">購入できるか確認しています…</p>}
     {availability.state === "unavailable" && <p role="status" className="mb-4 text-sm text-haicha">販売状況を確認できませんでした。時間をおいて開き直してください。</p>}
     {availability.state === "open" && <>
-      <p className="mb-4 text-sm text-haicha">メールのお届け先はお支払い前に選べます。</p>
+      <fieldset className="mb-4 grid grid-cols-1 gap-2 text-left text-sm sm:grid-cols-2">
+        <legend className="mb-2 text-konsumi">チケットの使い方を選ぶ</legend>
+        <label className="flex min-h-11 items-center gap-2 rounded-sm border border-usuzumi px-3">
+          <input type="radio" name="experience-purpose" checked={purpose==="self"} onChange={()=>setPurpose("self")} />
+          自分で体験する
+        </label>
+        <label className="flex min-h-11 items-center gap-2 rounded-sm border border-usuzumi px-3">
+          <input type="radio" name="experience-purpose" checked={purpose==="gift"} onChange={()=>setPurpose("gift")} />
+          ギフトで贈る
+        </label>
+      </fieldset>
+      <p className="mb-4 text-sm text-haicha">{purpose==="self" ? "ご購入者のメールで受け取れます。" : "メールのお届け先はお支払い前に選べます。"}</p>
       <button type="button" onClick={() => addToCart(availability.product)} className="mb-4 flex min-h-11 w-full items-center justify-center bg-gold px-5 py-3 text-sm text-sumi hover:bg-gold-dark">
         カートに入れる
       </button>
@@ -75,7 +87,7 @@ export function GiftPurchase() {
       {added && !notice && <p role="status" className="mb-2 text-sm text-konsumi">{cartMessage}</p>}
       <CartRecommendations items={recommendations} heading="一緒に焙煎豆はいかがですか" onAdd={addToCart} />
       {(added || notice) && <div className="mb-4 flex flex-wrap gap-x-6">
-        <a href="/shop/order?item=roasting-gift" className={linkClass}>カートを見る</a>
+        <a href={`/shop/order?item=roasting-gift&experience=${purpose}`} className={linkClass}>カートを見る</a>
         <a href="/shop" className={linkClass}>買い物を続ける</a>
       </div>}
     </>}

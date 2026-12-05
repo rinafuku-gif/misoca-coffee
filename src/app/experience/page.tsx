@@ -5,6 +5,9 @@ import Image from "next/image";
 import { PageHero } from "@/shared/ui/PageHero";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 import { ExperienceClientSections } from "./ExperienceClientSections";
+import { GiftPurchase } from "../shop/gift-ticket/GiftPurchase";
+import { GiftAvailability } from "../shop/gift-ticket/GiftAvailability";
+import { ExperienceTicketUsage } from "../shop/gift-ticket/ExperienceTicketUsage";
 import { RoastDiagnosis } from "./RoastDiagnosis";
 import content from "@content/pages/experience.json";
 
@@ -78,12 +81,11 @@ export default function ExperiencePage() {
                     </li>
                   ))}
                 </ul>
-                <a
-                  href="#reservation"
-                  className="inline-block bg-gold/90 hover:bg-gold text-white px-8 py-4 text-xs tracking-[0.2em] transition-all duration-500 w-full"
-                >
-                  {pricing.personalPlan.ctaLabel}
-                </a>
+                <div className="space-y-4">
+                  <GiftPurchase />
+                  <GiftAvailability />
+                  <ExperienceTicketUsage />
+                </div>
               </div>
             </ScrollReveal>
 

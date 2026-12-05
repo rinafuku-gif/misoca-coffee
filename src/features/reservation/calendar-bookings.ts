@@ -42,7 +42,7 @@ function confirmedCalendarContacts(event: calendar_v3.Schema$Event) {
       type !== "出張焙煎体験" || !/^(?:出張先: |交通費: |片道距離: |※開始60分前〜終了30分後を準備・片付け時間として確保$)/.test(line)) ||
       after.some(line => !/^(?:stripePaymentIntentId:pi_[A-Za-z0-9]+|original(?:Start|End):[0-9T:+.Z-]+)$/.test(line))) return [];
     const token = tokenPattern.exec(matchingTokens[0])![1];
-    const ref = createHash("sha256").update("misoca-booking-v1\0").update(event.id + "\0" + token).digest("hex");
+    const ref = directReservationRef(event.id, token);
     bookings.push({ ref, name, email, guests });
   }
   const count = new Set(bookings.map(booking => booking.ref)).size;
@@ -50,10 +50,30 @@ function confirmedCalendarContacts(event: calendar_v3.Schema$Event) {
   return bookings;
 }
 
+export function directReservationRef(eventId: string, cancellationToken: string) {
+  return createHash("sha256").update("misoca-booking-v1\0").update(eventId + "\0" + cancellationToken).digest("hex");
+}
+export const directLineProperty = (ref: string) => "misocaLine_" + ref.slice(0,36);
+
+export function directCalendarLineProfile(event: calendar_v3.Schema$Event, ref: string) {
+  const value = event.extendedProperties?.private?.[directLineProperty(ref)];
+  if (!value) return null;
+  try {
+    const profile = JSON.parse(value);
+    if (typeof profile.subject !== "string" || !/^U[a-f0-9]{32}$/i.test(profile.subject)
+      || typeof profile.displayName !== "string" || !profile.displayName.trim() || profile.displayName.length > 120) return null;
+    return {subject:profile.subject,displayName:profile.displayName,
+      startsAt:typeof profile.startsAt==="number" ? profile.startsAt : null,
+      confirmedAt:typeof profile.confirmedAt==="number" ? profile.confirmedAt : null};
+  } catch { return null; }
+}
+
 export function calendarBookings(event: calendar_v3.Schema$Event) {
-  const bookings = confirmedCalendarContacts(event).map(({ email, ...person }) => ({
-    ...person, maskedEmail: Array.from(email)[0] + "…@" + email.split("@")[1],
-  }));
+  const bookings = confirmedCalendarContacts(event).map(({ email, ...person }) => {
+    const line = directCalendarLineProfile(event,person.ref);
+    return { ...person, maskedEmail: Array.from(email)[0] + "…@" + email.split("@")[1],
+      ...(line && {lineDisplayName:line.displayName}) };
+  });
   const result = bookingListSchema.safeParse({ bookings });
   return result.success ? result.data.bookings : [];
 }
@@ -75,8 +95,11 @@ export function directCalendarReminderBookings(events: readonly calendar_v3.Sche
       const contact = experienceBookingContact.safeParse({realName:person.name,email:person.email});
       if (!contact.success) continue;
       seen.add(person.ref);
-      bookings.push({id:person.ref,kind:"direct",state:"confirmed",revision:1,startsAt,changedAt,
-        contact:bookingContact(contact.data,null)});
+      const profile=directCalendarLineProfile(event,person.ref);
+      const line=profile && {subject:profile.subject,displayName:profile.displayName};
+      bookings.push({id:person.ref,kind:"direct",state:"confirmed",revision:startsAt,startsAt,
+        changedAt:profile?.startsAt===startsAt && profile.confirmedAt!==null ? profile.confirmedAt : changedAt,
+        contact:bookingContact(contact.data,line)});
     }
   }
   return bookings;

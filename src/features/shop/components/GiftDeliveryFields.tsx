@@ -43,11 +43,11 @@ export function GiftDeliveryFields({ draft, invalid, disabled, change, suggest }
   suggest?(input: { relationship: string; occasion: string; thought: string }): Promise<string[]>;
 }) {
   return <fieldset id="gift-delivery" tabIndex={-1} disabled={disabled} className="space-y-3">
-    <legend className="mb-2 font-medium text-konsumi">ギフトチケットのお届け</legend>
+    <legend className="mb-2 font-medium text-konsumi">焙煎体験チケットのお届け</legend>
     <label className="flex min-h-11 items-center gap-3">
       <input type="radio" name="gift-destination" className={purchaseUi.checkbox} checked={draft.destination === "buyer"}
         onChange={() => change({ ...draft, destination: "buyer", email: "", confirmEmail: "" })} />
-      自分のメールで受け取り、相手に贈る
+      自分のメールで受け取る
     </label>
     <label className="flex min-h-11 items-center gap-3">
       <input type="radio" name="gift-destination" className={purchaseUi.checkbox} checked={draft.destination === "recipient"}
