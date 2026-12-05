@@ -28,4 +28,5 @@ export const giftTicketResponseSchema = z.object({
   slots: z.array(giftSlotSchema).max(30),
   changeSlots: z.array(giftSlotSchema).max(30).optional(),
   canGift: z.boolean().optional(),
+  preparationUrl: z.string().regex(/^\/experience\/preparation#form=[A-Za-z0-9_-]{40,512}$/).optional(),
 }).strict();

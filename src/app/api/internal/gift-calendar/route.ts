@@ -1,10 +1,12 @@
+import { dueExperienceReminder, experienceReminderCopy } from "@/features/reservation/experience-reminders";
+import { preparationLink } from "@/features/reservation/experience-preparation-link";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createGiftCalendar, GiftCalendarConflict, giftCalendarTrial } from "@/features/reservation/gift-calendar";
 import { giftCalendarInput } from "@/features/reservation/gift-calendar-contract";
 import { getCalendarClient, getCalendarId } from "@/features/reservation/calendar-client";
 import { readPurchaseTransportBytes } from "@/features/shop/ledger/purchase-server-transport";
 
-import { customerCalendarActivity, previewDirectCalendarReminders } from "@/features/reservation/calendar-bookings";
+import { customerCalendarActivity, directCalendarReminderBookings, previewDirectCalendarReminders } from "@/features/reservation/calendar-bookings";
 
 export const runtime = "nodejs";
 const json = (value: object, status = 200) => Response.json(value, { status, headers: {
@@ -88,7 +90,34 @@ export async function POST(request: Request) {
         if (page.data.nextPageToken) throw Error("REMINDER_CALENDAR_INCOMPLETE");
         return page.data.items ?? [];
       }));
-      return json({due:previewDirectCalendarReminders(days.flat(),command.at)});
+      const events = days.flat();
+      const origin = process.env.MISOCA_PURCHASE_SITE_ORIGIN;
+      const backend = process.env.MISOCA_PURCHASE_BACKEND_ORIGIN;
+      const key = process.env.MISOCA_PURCHASE_SERVER_KEY;
+      if (!origin || !backend || !configured(key) || !key) return json({due:previewDirectCalendarReminders(events,command.at)});
+      const target = new URL("/api/internal/experience-preparation",backend);
+      if (target.protocol !== "https:" || target.origin !== backend) throw Error("PREPARATION_ORIGIN_UNAVAILABLE");
+      const due = directCalendarReminderBookings(events).flatMap(booking => {
+        const stage = dueExperienceReminder(booking,command.at);
+        return stage ? [{booking,stage}] : [];
+      });
+      for (let offset=0;offset<due.length;offset+=50) {
+        const group = due.slice(offset,offset+50);
+        const response = await fetch(target,{
+          method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(5000),
+          headers:{authorization:"Bearer "+key,"content-type":"application/json"},
+          body:JSON.stringify({action:"answered",references:group.map(row=>row.booking.id)}),
+        });
+        if (!response.ok) throw Error("PREPARATION_STATUS_UNAVAILABLE");
+        const {references} = await response.json() as {references:string[]};
+        for (const {booking,stage} of group) {
+          const url = preparationLink(origin,key,{
+            kind:"calendar",eventId:booking.calendarEventId,reservationRef:booking.id,startsAt:booking.startsAt,
+          });
+          experienceReminderCopy({...booking,preparation:{url,answered:references.includes(booking.id)}},stage);
+        }
+      }
+      return json({due:due.length});
     }
     if (command.action === "prepare-trial" || command.action === "cleanup-trial") {
       const day = giftCalendarTrial.day;

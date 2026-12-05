@@ -34,6 +34,7 @@ export function ReservationCompleteClient(props: Props) {
   const [slotDate, setSlotDate] = useState<string>("");
   const [slotStartTime, setSlotStartTime] = useState<string>("");
   const [slotEndTime, setSlotEndTime] = useState<string>("");
+  const [preparationUrl,setPreparationUrl] = useState<string>();
   const [lineBusy,setLineBusy] = useState(false);
   const [lineNotice,setLineNotice] = useState("");
   async function connectLine() {
@@ -90,6 +91,7 @@ export function ReservationCompleteClient(props: Props) {
           date?: string;
           startTime?: string;
           endTime?: string;
+          preparationUrl?: string;
         };
 
         if (res.status === 409) {
@@ -102,6 +104,7 @@ export function ReservationCompleteClient(props: Props) {
           throw new Error(data.error ?? "予約処理に失敗しました");
         }
 
+        if (data.preparationUrl) setPreparationUrl(data.preparationUrl);
         if (data.date) setSlotDate(data.date);
         if (data.startTime) setSlotStartTime(data.startTime);
         if (data.endTime) setSlotEndTime(data.endTime);
@@ -217,6 +220,9 @@ export function ReservationCompleteClient(props: Props) {
             ご予約が確定しました
           </h1>
 
+          {preparationUrl && <p className="mb-5">
+            <a href={preparationUrl} className="font-medium text-karekusa underline underline-offset-4">事前フォームを記入する</a>
+          </p>}
           <div className="bg-white rounded-sm shadow-sm px-6 py-6 mb-6 text-left">
             <p className="text-xs text-haicha/70 tracking-wide mb-3">
               ご予約内容

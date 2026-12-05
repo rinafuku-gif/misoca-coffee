@@ -1,0 +1,55 @@
+import { z } from "zod";
+import { getCalendarClient, getCalendarId } from "@/features/reservation/calendar-client";
+import { isCurrentPreparationReservation } from "@/features/reservation/calendar-bookings";
+import { prepareExperienceAnswers } from "@/features/reservation/experience-preparation";
+import { readPreparationToken } from "@/features/reservation/experience-preparation-link";
+import { readPurchaseTransportBytes } from "@/features/shop/ledger/purchase-server-transport";
+
+export const runtime = "nodejs";
+
+const input = z.object({ token: z.string().max(512), answers: z.unknown() }).strict();
+const reply = (status: number, data: object = {}) => Response.json(data, { status, headers: {
+  "cache-control": "private, no-store",
+  "referrer-policy": "no-referrer",
+  "x-robots-tag": "noindex, nofollow",
+}});
+
+export async function POST(request: Request) {
+  const origin = process.env.MISOCA_PURCHASE_SITE_ORIGIN;
+  const backend = process.env.MISOCA_PURCHASE_BACKEND_ORIGIN;
+  const key = process.env.MISOCA_PURCHASE_SERVER_KEY;
+  if (!origin || !backend || !key) return reply(503);
+  if (request.headers.get("origin") !== origin || new URL(request.url).origin !== origin
+      || request.headers.get("sec-fetch-site") === "cross-site") return reply(403);
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return reply(415);
+  let raw: unknown;
+  try {
+    const bytes = await readPurchaseTransportBytes(request.body, 4096, AbortSignal.timeout(2000));
+    raw = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch { return reply(400); }
+  const parsed = input.safeParse(raw);
+  if (!parsed.success) return reply(400);
+  const reservation = readPreparationToken(key, parsed.data.token, Date.now());
+  if (!reservation) return reply(404);
+  const answers = prepareExperienceAnswers(parsed.data.answers);
+  if (!answers) return reply(400);
+  try {
+    if (reservation.kind === "calendar") {
+      const { data } = await getCalendarClient().events.get({
+        calendarId: getCalendarId(), eventId: reservation.eventId,
+      }, { timeout: 3500, retry: false });
+      if (!isCurrentPreparationReservation(data, reservation.reservationRef, reservation.startsAt)) return reply(404);
+    }
+    const endpoint = new URL("/api/internal/experience-preparation", backend);
+    if (endpoint.protocol !== "https:" || endpoint.origin !== backend) return reply(503);
+    const { kind, reservationRef, startsAt } = reservation;
+    const saved = await fetch(endpoint, {
+      method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
+      headers: { authorization: "Bearer " + key, "content-type": "application/json" },
+      body: JSON.stringify({ kind, reservationRef, startsAt, answers }),
+    });
+    if (saved.status === 404) return reply(404);
+    if (saved.status !== 204) return reply(503);
+    return reply(200, { diagnosis: answers.diagnosis });
+  } catch { return reply(503); }
+}

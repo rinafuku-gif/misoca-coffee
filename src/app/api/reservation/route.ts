@@ -1,3 +1,5 @@
+import { directReservationRef } from "@/features/reservation/calendar-bookings";
+import { preparationLink } from "@/features/reservation/experience-preparation-link";
 import { giftCalendarTrial } from "@/features/reservation/gift-calendar";
 import { after, NextRequest, NextResponse } from "next/server";
 import { resumeSharedOrdinaryBooking } from "@/features/reservation/google-calendar";
@@ -134,13 +136,27 @@ export async function POST(request: NextRequest) {
     return Number.isSafeInteger(started) && started > 0 && started <= latest && started < stoppedAt;
   }
 
+  function preparationUrl(reference: string, day: string, time: string) {
+    if (experienceType === "出張焙煎体験") return undefined;
+    const key = process.env.MISOCA_PURCHASE_SERVER_KEY;
+    const origin = process.env.MISOCA_PURCHASE_SITE_ORIGIN;
+    const startsAt = Date.parse(`${day}T${time}:00+09:00`);
+    if (!key || !origin || !Number.isFinite(startsAt) || startsAt <= Date.now()) return undefined;
+    try {
+      return preparationLink(origin,key,{kind:"calendar",eventId,startsAt,
+        reservationRef:directReservationRef(eventId,reference)});
+    } catch { return undefined; }
+  }
+
   if (process.env.MISOCA_ROAST_SHARED_TIME_MODE === "v1" && typeof body.cancellationToken === "string" && body.cancellationToken) {
     try {
       const reference = sanitizeString(body.cancellationToken);
       const recovery = await resumeSharedOrdinaryBooking(eventId, reference, { experienceType, email, guests: numberOfGuests });
       if (recovery) {
         return NextResponse.json({ success: true, cancellationToken: reference, message: "予約が確定しました",
-          date: recovery.date, startTime: recovery.startTime, endTime: recovery.endTime }, { status: 201 });
+          date: recovery.date, startTime: recovery.startTime, endTime: recovery.endTime,
+          preparationUrl: preparationUrl(reference,recovery.date,recovery.startTime) }, { status: 201,
+          headers: { "cache-control": "private, no-store" } });
       }
     } catch {
       return NextResponse.json({ error: "予約の確定状態を確認できませんでした。しばらくしてから再度お試しください" }, { status: 503 });
@@ -349,7 +365,8 @@ export async function POST(request: NextRequest) {
       date,
       startTime,
       endTime,
+      preparationUrl: date && startTime ? preparationUrl(cancellationToken,date,startTime) : undefined,
     },
-    { status: 201 }
+    { status: 201, headers: { "cache-control": "private, no-store" } }
   );
 }

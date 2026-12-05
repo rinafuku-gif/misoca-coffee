@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { preparationReminderCopy } from "./experience-preparation-reminder";
 
 const dayMs = 86_400_000;
 const tokyo = new Intl.DateTimeFormat("ja-JP", {
@@ -62,6 +63,7 @@ export type ExperienceReminderBooking = {
   changedAt: number;
   startsAt: number;
   contact: BookingContact;
+  preparation?: { url: string; answered: boolean };
 };
 
 function tokyoDayStart(at: number) {
@@ -84,6 +86,9 @@ export function dueExperienceReminder(booking: ExperienceReminderBooking, now: n
 
 export function experienceReminderCopy(booking: ExperienceReminderBooking, stage: Stage) {
   const date = tokyo.format(booking.startsAt);
+  if (booking.preparation) return preparationReminderCopy({
+    name: booking.contact.realName, date, stage, preparation: booking.preparation,
+  });
   const when = stage === "week" ? "1週間前" : "前日";
   const guidance = [
     "事前アンケートにご協力ください。",

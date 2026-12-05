@@ -50,6 +50,14 @@ function confirmedCalendarContacts(event: calendar_v3.Schema$Event) {
   return bookings;
 }
 
+export function isCurrentPreparationReservation(event: calendar_v3.Schema$Event, ref: string, startsAt: number) {
+  const { type } = bookingState(event);
+  return (type === "プライベート焙煎体験" || type === "グループ焙煎体験")
+    && Date.parse(event.start?.dateTime ?? "") === startsAt
+    && !event.extendedProperties?.private?.misocaRoastGiftBooking
+    && confirmedCalendarContacts(event).some(booking => booking.ref === ref);
+}
+
 export function directReservationRef(eventId: string, cancellationToken: string) {
   return createHash("sha256").update("misoca-booking-v1\0").update(eventId + "\0" + cancellationToken).digest("hex");
 }
@@ -83,7 +91,7 @@ export function calendarBookings(event: calendar_v3.Schema$Event) {
  * bookings have no separate confirmation timestamp, so use the most recent
  * calendar update conservatively when deciding the one-week reminder. */
 export function directCalendarReminderBookings(events: readonly calendar_v3.Schema$Event[]) {
-  const bookings: ExperienceReminderBooking[] = [];
+  const bookings: (ExperienceReminderBooking & { calendarEventId: string })[] = [];
   const seen = new Set<string>();
   for (const event of events) {
     if (event.extendedProperties?.private?.misocaRoastGiftBooking) continue;
@@ -97,7 +105,7 @@ export function directCalendarReminderBookings(events: readonly calendar_v3.Sche
       seen.add(person.ref);
       const profile=directCalendarLineProfile(event,person.ref);
       const line=profile && {subject:profile.subject,displayName:profile.displayName};
-      bookings.push({id:person.ref,kind:"direct",state:"confirmed",revision:startsAt,startsAt,
+      bookings.push({id:person.ref,calendarEventId:event.id!,kind:"direct",state:"confirmed",revision:startsAt,startsAt,
         changedAt:profile?.startsAt===startsAt && profile.confirmedAt!==null ? profile.confirmedAt : changedAt,
         contact:bookingContact(contact.data,line)});
     }

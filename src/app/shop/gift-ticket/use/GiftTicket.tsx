@@ -160,6 +160,9 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
         {ticket.slot && <div><dt>{ticket.state === "changing" ? "変更前の日時" : "確定した日時"}</dt><dd>{ticket.slot.day} {ticket.slot.start}（日本時間）</dd></div>}
       </dl>
       {ticket.message && <p className="mb-4 whitespace-pre-wrap break-words">{ticket.message}</p>}
+      {ticket.preparationUrl && <p className="mb-4">
+        <a href={ticket.preparationUrl} className="font-medium text-karekusa underline underline-offset-4">事前フォームを記入する</a>
+      </p>}
       {(ticket.state === "open" || ticket.state === "requested" || ticket.state === "confirmed") &&
         <div className="mb-6 space-y-2 print:hidden">
           <a className={purchaseUi.secondary} href={chatUrl} target="_blank" rel="noopener noreferrer">公式LINEを開く</a>
