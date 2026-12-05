@@ -81,6 +81,14 @@ const nextConfig: NextConfig = {
       ],
     },
     {
+      source: "/shop/gift-ticket/line",
+      headers: [
+        { key: "Content-Security-Policy", value: siteContentSecurityPolicy.replace("connect-src 'self'", "connect-src 'self' https://api.line.me https://liff.line.me") },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "Cache-Control", value: "private, no-store" },
+      ],
+    },
+    {
       // Decap CMS管理画面用のCSP上書き。サイト本体のCSP（上のブロック）より後に
       // 定義することで、同じヘッダーキーは後勝ちになる（Next.js公式仕様）ため
       // /cms 配下だけ緩和したポリシーが適用される。
