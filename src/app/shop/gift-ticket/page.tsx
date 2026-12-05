@@ -237,7 +237,7 @@ export default function GiftTicketPage() {
               {[
                 { title: "レッスン", desc: "焙煎機の使い方を含むレクチャー" },
                 { title: "用具一式貸出", desc: "焙煎に必要な器具はすべてご用意" },
-                { title: "生豆 約400g", desc: "焙煎した豆はすべてお持ち帰り（250g×2回焙煎）" },
+                { title: "生豆 500g", desc: "250g×2回焙煎。焼き上がった約400gの焙煎豆はすべてお持ち帰り" },
               ].map((item) => (
                 <div key={item.title} className="bg-white rounded-sm p-6 text-center">
                   <h3 className="font-serif text-base text-konsumi tracking-wider font-light mb-2">
