@@ -1,5 +1,6 @@
 "use client";
 
+import { giftCancellationCopy } from "@/features/shop/gift-cancellation-copy";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { giftRequestSchema, giftTicketResponseSchema, giftTokenSchema } from "@/features/shop/gift-ticket-contract";
@@ -174,7 +175,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
         </label>
         <button disabled={busy || !changeChoice} className={purchaseUi.primary}>{ticket.state === "changing" ? "変更状況を確認する" : "選んだ日時へ変更する"}</button>
       </form>}
-      <p className="mt-4 text-sm text-haicha">使用前は、予約の前日までに日程を1回変更できます。取消・返金は、公式LINEまたはメールでお店にご相談ください。</p>
+      <p className="mt-4 text-sm text-haicha">使用前は、予約の前日までに日程を1回変更できます。{giftCancellationCopy}</p>
     </>}
     <p className="mt-5 print:hidden"><a href="mailto:misocacoffee@gmail.com" className={purchaseUi.link}>お店にメールで問い合わせる</a></p>
   </>;

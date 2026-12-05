@@ -1,9 +1,11 @@
+import { giftCancellationCopy } from "@/features/shop/gift-cancellation-copy";
 import Image from "next/image";
 import Link from "next/link";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 
 import { lineAccount } from "@/shared/ui/social-accounts";
 import { shareMetadata } from "@/shared/seo/share-metadata";
+import { GiftAvailability } from "./GiftAvailability";
 import { GiftPurchase } from "./GiftPurchase";
 
 export const metadata = shareMetadata({
@@ -68,6 +70,8 @@ export default function GiftTicketPage() {
               </p>
 
               <GiftPurchase />
+              <p className="mb-5 text-sm text-haicha">{giftCancellationCopy}</p>
+              <GiftAvailability />
 
               <Link
                 href="/shop"
@@ -142,7 +146,7 @@ export default function GiftTicketPage() {
               </h3>
               <p className="text-sm text-haicha leading-[2] tracking-wide mb-6">
                 チケットに予約リンクがある場合は、リンクから日程をお申し込みください。LINE公式アカウント、メール、InstagramのDMでもご相談いただけます。
-                使用前はお店に日程変更をご相談いただけます。
+                使用前は、予約の前日までに日程を1回変更できます。
               </p>
               <div className="flex flex-wrap gap-3">
                 <a

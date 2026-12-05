@@ -1,6 +1,6 @@
 import type { calendar_v3 } from "googleapis";
 import { describe, expect, it, vi } from "vitest";
-import { createGiftCalendar, giftCalendarTrial } from "../gift-calendar";
+import { createGiftCalendar, giftCalendarTrial, listGiftAvailableSlots } from "../gift-calendar";
 import { bookingState } from "../calendar-slot-state";
 
 const first = { day: "2027-03-05", start: "10:00" };
@@ -33,6 +33,21 @@ function fixture() {
 }
 
 describe("焙煎体験ギフト券のカレンダー", () => {
+  it("購入前と予約画面に、競合や試験予定を除いた日時だけを同じ基準で返す", async () => {
+    const { calendar, events, patch } = fixture();
+    events.push(
+      { ...openSlot("booked", first.day), summary: "予約済み", description: "体験種別: プライベート焙煎体験" },
+      { ...openSlot("trial", "2027-03-09"), extendedProperties: { private: { [giftCalendarTrial.property]: giftCalendarTrial.id } } },
+      { ...openSlot("group", "2027-03-10"), summary: "予約可能｜グループ" },
+      openSlot("past", "2027-02-27"),
+    );
+    const read = vi.fn(async () => events);
+    expect(await listGiftAvailableSlots(read, date)).toEqual([second]);
+    expect(read).toHaveBeenCalledWith("2027-03-01T00:00:00+09:00", "2027-05-01T00:00:00+09:00");
+    expect(await calendar.available()).toEqual([second]);
+    expect(patch).not.toHaveBeenCalled();
+  });
+
   it("既存の枠をそのバージョンで確保し、通常の空き判定から外し、無関係な項目を維持する", async () => {
     const { calendar, patch, events } = fixture();
     expect(await calendar.available()).toEqual([first, second]);

@@ -41,11 +41,37 @@ const open = (event: Event) => Boolean(event.id && event.etag && !marked(event) 
 const matches = (event: Event, booking: Booking) => own(event, booking.bookingId)
   && event.summary === booked && !event.recurringEventId && !event.attendees?.length && event.extendedProperties?.private?.[guestKey] === String(booking.guests);
 
+async function availableSlots(list: GiftCalendarEvents["list"], at: number, isAvailable: (event: Event) => boolean, competes: (event: Event) => boolean) {
+  const local = new Date(at + 9 * 60 * 60 * 1000);
+  const from = calendarMonthBounds(local.getUTCFullYear(), local.getUTCMonth() + 1).timeMin;
+  const next = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1));
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const to = calendarMonthBounds(next.getUTCFullYear(), next.getUTCMonth() + 1).timeMax;
+  const counts = new Map<string, number>();
+  const slots: Slot[] = [];
+  for (const event of await list(from, to)) {
+    const value = asSlot(event);
+    if (!value || !value.success) continue;
+    const key = value.data.day + value.data.start;
+    if (competes(event)) counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (isAvailable(event) && Date.parse(event.start?.dateTime ?? "") > at) slots.push(value.data);
+  }
+  return slots.filter(slot => counts.get(slot.day + slot.start) === 1)
+    .sort((a, b) => (a.day + a.start).localeCompare(b.day + b.start)).slice(0, 30);
+}
+
+const regularEvent = (event: Event) => !event.extendedProperties?.private?.[giftCalendarTrial.property];
+
+export function listGiftAvailableSlots(list: GiftCalendarEvents["list"], at = Date.now()) {
+  return availableSlots(list, at, event => regularEvent(event) && open(event),
+    event => regularEvent(event) && classifyEventType(event) === type);
+}
+
 export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, trial = false) {
   const matchesTrial = (event: Event) => event.summary === giftCalendarTrial.title
     && event.extendedProperties?.private?.[giftCalendarTrial.property] === giftCalendarTrial.id
     && !event.recurringEventId && !event.attendees?.length;
-  const permittedEvent = (event: Event) => trial ? matchesTrial(event) : !event.extendedProperties?.private?.[giftCalendarTrial.property];
+  const permittedEvent = (event: Event) => trial ? matchesTrial(event) : regularEvent(event);
   const isOpen = (event: Event) => trial ? Boolean(event.id && event.etag && matchesTrial(event) && !marked(event)) : open(event);
   const isBooked = (event: Event, input: Booking) => trial
     ? matchesTrial(event) && own(event, input.bookingId) && event.extendedProperties?.private?.[guestKey] === String(input.guests)
@@ -95,17 +121,13 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
     } catch { return "unknown"; }
   }
   return {
-    async available() {
-      const local = new Date(now() + 9 * 60 * 60 * 1000);
-      const from = calendarMonthBounds(local.getUTCFullYear(), local.getUTCMonth() + 1).timeMin;
-      const next = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + 1, 1));
-      const to = calendarMonthBounds(next.getUTCFullYear(), next.getUTCMonth() + 1).timeMax;
-      const slots = (await events.list(from, to)).flatMap(event => {
-        if (!permittedEvent(event) || !isOpen(event) || Date.parse(event.start?.dateTime ?? "") <= now()) return [];
-        const value = asSlot(event);
-        return value && value.success && (!trial || isGiftCalendarTrialSlot(value.data)) ? [value.data] : [];
-      });
-      return slots.filter(slot => slots.filter(other => same(other, slot)).length === 1).slice(0, 30);
+    available() {
+      return trial
+        ? availableSlots(events.list, now(), event => {
+          const slot = asSlot(event);
+          return Boolean(slot && slot.success && isGiftCalendarTrialSlot(slot.data) && isOpen(event));
+        }, () => true)
+        : listGiftAvailableSlots(events.list, now());
     },
     observe,
     release,

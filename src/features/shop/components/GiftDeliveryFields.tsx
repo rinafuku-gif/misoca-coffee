@@ -1,5 +1,6 @@
 "use client";
 
+import { giftCancellationCopy } from "@/features/shop/gift-cancellation-copy";
 import type { GiftDeliveryDraft } from "../gift-delivery";
 import { useRef, useState } from "react";
 import { purchaseUi } from "./purchase-ui";
@@ -73,6 +74,7 @@ export function GiftDeliveryFields({ draft, invalid, disabled, change, suggest }
     </label>
     {suggest && <GiftCardSuggestions suggest={suggest} select={message=>change({...draft,message})} />}
     <p className="text-sm text-haicha">複数枚ご購入の場合、すべて同じ宛先へお届けします。</p>
+    <p className="text-sm text-haicha">{giftCancellationCopy}</p>
     {invalid && <p role="alert" className="text-sm text-sumi">相手のメールアドレスとメッセージの入力を確認してください。</p>}
   </fieldset>;
 }
