@@ -1,3 +1,5 @@
+import { approvedCampaignParams } from "./campaign-policy";
+
 /** Public commerce interactions. These receive only catalog data, never checkout input. */
 type PublicItem = { skuId: string; kind: "physical" | "gift"; unitPrice: number };
 type EventName = "view_item" | "add_to_cart";
@@ -18,8 +20,9 @@ export function publicCommercePayload(url: string, item: PublicItem): Payload | 
     if (!["http:", "https:"].includes(page.protocol) || page.username || page.password) return null;
     if (!publicPaths.has(page.pathname) || !sku.test(item.skuId)) return null;
     if (!Number.isSafeInteger(item.unitPrice) || item.unitPrice < 0) return null;
+    const campaign = approvedCampaignParams(page.searchParams).toString();
     return {
-      page_location: page.origin + page.pathname,
+      page_location: page.origin + page.pathname + (campaign ? "?" + campaign : ""),
       page_referrer: "",
       page_title: "三十日珈琲",
       currency: "JPY",
