@@ -5,6 +5,7 @@ import { z } from "zod";
 import { giftRequestSchema, giftTicketResponseSchema, giftTokenSchema } from "@/features/shop/gift-ticket-contract";
 import { postPurchase } from "@/features/shop/purchase-catalog";
 import { purchaseUi } from "@/features/shop/components/purchase-ui";
+import { chatUrl } from "@/app/line/guide";
 
 const statusText = {
   open: "予約受付中", requested: "日程を受付済み。お店からの確定案内をお待ちください。",
@@ -25,6 +26,19 @@ export function GiftTicket() {
   const [notice, setNotice] = useState("");
   const [choice, setChoice] = useState("");
   const [guests, setGuests] = useState(2);
+  const [lineBusy, setLineBusy] = useState(false);
+
+  async function connectLine() {
+    if (!token.current || lineBusy) return;
+    setLineBusy(true);
+    try {
+      const result = await postPurchase("gift-line-issue", { token:token.current });
+      const parsed = giftTokenSchema.safeParse(result.body?.challenge);
+      if (!result.ok || !parsed.success) throw Error("LINE_LINK_UNAVAILABLE");
+      location.assign("https://liff.line.me/2013008894-eY4RKeNu#claim="+parsed.data);
+    } catch { setNotice("LINEを開けませんでした。このページで予約を確認できます。"); }
+    finally { setLineBusy(false); }
+  }
 
   async function update(input: Input) {
     const reply = await postPurchase("gift-ticket", input);
@@ -91,6 +105,13 @@ export function GiftTicket() {
         {ticket.slot && <div><dt>{ticket.state === "changing" ? "変更前の日時" : "確定した日時"}</dt><dd>{ticket.slot.day} {ticket.slot.start}（日本時間）</dd></div>}
       </dl>
       {ticket.message && <p className="mb-4 whitespace-pre-wrap break-words">{ticket.message}</p>}
+      {(ticket.state === "open" || ticket.state === "requested" || ticket.state === "confirmed") &&
+        <div className="mb-6 space-y-2 print:hidden">
+          <a className={purchaseUi.secondary} href={chatUrl} target="_blank" rel="noopener noreferrer">公式LINEを開く</a>
+          <p className="text-sm text-haicha">LINEでお店に相談できます。日程はこの予約画面で選べます。</p>
+        </div>}
+      {ticket.state === "confirmed" && process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" &&
+        <button className={purchaseUi.secondary} type="button" disabled={lineBusy} onClick={() => void connectLine()}>確定した予約をLINEにつなぐ</button>}
       <button type="button" className={`${purchaseUi.secondary} mb-6 print:hidden`} onClick={() => window.print()}>チケットを印刷する</button>
       {ticket.state === "open" && <form className="space-y-4 print:hidden" onSubmit={request}>
         <h2 className="font-serif text-lg text-konsumi">日程を申し込む</h2>
