@@ -1,3 +1,5 @@
+import { analyticsBrowserContext } from "@/features/discovery/analytics-browser-context";
+import { analyticsMeasurementId, reportConfirmedAnalytics } from "@/features/discovery/confirmed-analytics-runtime";
 import { previousSiteOrigin, siteOrigin } from "@/shared/site-origin";
 import { directReservationRef } from "@/features/reservation/calendar-bookings";
 import { preparationLink } from "@/features/reservation/experience-preparation-link";
@@ -137,6 +139,15 @@ export async function POST(request: NextRequest) {
     return Number.isSafeInteger(started) && started > 0 && started <= latest && started < stoppedAt;
   }
 
+  function reportConfirmation(reference: string) {
+    if (experienceType === "出張焙煎体験") return;
+    const context=analyticsBrowserContext(request.headers.get("cookie") ?? "",analyticsMeasurementId());
+    if (!context) return;
+    const bookingRef=directReservationRef(eventId,reference);
+    after(()=>reportConfirmedAnalytics({...context, name:"booking_complete", reference:bookingRef,
+      channel:isGroupExperience ? "group" : "direct",
+    }).then(()=>undefined));
+  }
   function preparationUrl(reference: string, day: string, time: string) {
     if (experienceType === "出張焙煎体験") return undefined;
     const key = process.env.MISOCA_PURCHASE_SERVER_KEY;
@@ -155,6 +166,7 @@ export async function POST(request: NextRequest) {
       const reference = sanitizeString(body.cancellationToken);
       const recovery = await resumeSharedOrdinaryBooking(eventId, reference, { experienceType, email, guests: numberOfGuests });
       if (recovery) {
+        reportConfirmation(reference);
         return NextResponse.json({ success: true, cancellationToken: reference, message: "予約が確定しました",
           date: recovery.date, startTime: recovery.startTime, endTime: recovery.endTime,
           preparationUrl: preparationUrl(reference,recovery.date,recovery.startTime) }, { status: 201,
@@ -359,6 +371,7 @@ export async function POST(request: NextRequest) {
       cancellationToken }, { status: 503 });
   }
 
+  reportConfirmation(cancellationToken);
   return NextResponse.json(
     {
       success: true,

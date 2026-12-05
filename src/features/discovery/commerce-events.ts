@@ -11,7 +11,7 @@ type Payload = {
   value: number;
   items: { item_id: string; item_category: string; price: number; quantity: number }[];
 };
-const publicPaths = new Set(["/shop", "/shop/gift-ticket"]);
+const publicPaths = new Set(["/shop", "/shop/gift-ticket", "/experience"]);
 const sku = /^[A-Za-z0-9_-]{1,128}$/;
 
 export function publicCommercePayload(url: string, item: PublicItem): Payload | null {

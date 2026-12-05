@@ -1,5 +1,5 @@
 export const analyticsGroups = [
-  "overview", "date", "sessionSourceMedium", "sessionCampaignName", "deviceCategory",
+  "overview", "funnel", "bookingFunnel", "date", "sessionSourceMedium", "sessionCampaignName", "campaignOutcomes", "conversions", "deviceCategory",
   "newVsReturning", "landingPage", "pagePath", "region", "city", "userAgeBracket", "userGender", "brandingInterest",
 ] as const;
 

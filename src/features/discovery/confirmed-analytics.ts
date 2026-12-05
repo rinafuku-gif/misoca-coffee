@@ -12,11 +12,11 @@ const context = {
   clientId,
   sessionId: z.number().int().positive(),
 };
-const confirmed = z.discriminatedUnion("name", [
+export const confirmedAnalyticsSchema = z.discriminatedUnion("name", [
   z.object({ ...context, name: z.literal("purchase"), value: z.number().int().nonnegative(), items: z.array(item).min(1).max(20) }).strict(),
   z.object({ ...context, name: z.literal("booking_complete"), channel: z.enum(["ticket", "direct", "group"]) }).strict(),
 ]);
-export type ConfirmedAnalytics = z.input<typeof confirmed>;
+export type ConfirmedAnalytics = z.input<typeof confirmedAnalyticsSchema>;
 
 /** The store must make the claim atomic across processes. On an ambiguous
  * transport failure the claim stays held, so an accepted event cannot replay. */
@@ -37,7 +37,7 @@ export function createConfirmedAnalyticsSender(config: {
   const send = config.send ?? fetch;
 
   return async function sendConfirmed(raw: ConfirmedAnalytics) {
-    const event = confirmed.parse(raw);
+    const event = confirmedAnalyticsSchema.parse(raw);
     const id = createHmac("sha256", config.referenceKey).update(event.name + ":" + event.reference).digest("hex");
     if (!await config.receipts.claimOnce(id)) return "duplicate";
     const params = event.name === "purchase"
