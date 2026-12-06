@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { giftSlotSchema } from "../shop/gift-ticket-contract";
+import { GROUP_MAX_GUESTS } from "./group-reservation-constants";
 import { experienceBookingContact } from "./experience-reminders";
 
 const slots = z.array(giftSlotSchema).min(1).max(3).refine(values =>
@@ -11,8 +12,8 @@ const fields = {
   ticket:z.string().regex(/^[a-f0-9]{64}$/),
 };
 export const experienceDateRequestSchema = z.discriminatedUnion("kind",[
-  z.object({...fields,kind:z.literal("private"),guests:z.number().int().min(1).max(2)}).strict(),
-  z.object({...fields,kind:z.literal("group"),guests:z.number().int().min(1).max(9)}).strict(),
+  z.object({...fields,kind:z.literal("private"),guests:z.number().int().min(1).max(9)}).strict(),
+  z.object({...fields,kind:z.literal("group"),guests:z.number().int().min(1).max(GROUP_MAX_GUESTS)}).strict(),
 ]);
 type Slot = z.infer<typeof giftSlotSchema>;
 type Input = z.infer<typeof experienceDateRequestSchema>;
@@ -24,13 +25,13 @@ export type ExperienceDateRequest = {
   channel:Input["channel"]; lineSubject:string|null; voucher:string|null; note:string; revision:number; state:State;
   selected:Slot|null; offer:{digest:string;expiresAt:number}|null;
 };
-type Update = { record:ExperienceDateRequest; notice?:Notice };
+export type ExperienceDateRequestUpdate = { record:ExperienceDateRequest; notice?:Notice };
 type Ports = {
   now():number;
   voucherForToken(token:string):Promise<{ id:string; kind:Input["kind"]; paidSeats:number }|null>;
-  create(record:ExperienceDateRequest):Promise<ExperienceDateRequest>;
+  create(record:ExperienceDateRequest):Promise<ExperienceDateRequest|null>;
   read(id:string):Promise<ExperienceDateRequest|null>;
-  compareAndSet(id:string, revision:number, update:Update):Promise<boolean>;
+  compareAndSet(id:string, revision:number, update:ExperienceDateRequestUpdate):Promise<boolean>;
   calendar(record:ExperienceDateRequest, command:"confirm"|"cancel", key:string):Promise<"applied"|"conflict"|"unknown">;
 };
 const digest = (value:string) => createHash("sha256").update(value).digest("hex");
@@ -70,7 +71,7 @@ export function createExperienceDateRequests(ports:Ports) {
       const saved=await ports.create({id:input.requestId,fingerprint,kind:input.kind,guests:input.guests,contact:input.contact,
         candidates:input.candidates,channel:input.channel,lineSubject,voucher:paid.id,note:input.note,state:"requested",
         revision:1,offer:null,selected:null});
-      return saved.fingerprint===fingerprint ? saved : null;
+      return saved?.fingerprint===fingerprint ? saved : null;
     },
     async chooseCandidate(id:string, slot:Slot) {
       const record=await ports.read(id);

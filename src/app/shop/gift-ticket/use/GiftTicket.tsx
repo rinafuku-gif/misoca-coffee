@@ -28,6 +28,8 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
   const [busy, setBusy] = useState(true);
   const [notice, setNotice] = useState("");
   const [choice, setChoice] = useState("");
+  const [dateMode, setDateMode] = useState<"available" | "preferred">("available");
+  const [candidateCount, setCandidateCount] = useState(1);
   const [guests, setGuests] = useState(2);
   const [lineTrialAllowed,setLineTrialAllowed] = useState(false);
   const [lineBusy, setLineBusy] = useState(false);
@@ -111,13 +113,26 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
     return () => { active = false; };
   }, []);
 
+  async function acceptOfferedDate() {
+    if (submitting.current || !token.current || !ticket?.dateOffer) return;
+    submitting.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      setTicket(await update({action:"accept-offer",token:token.current,offerId:ticket.dateOffer.id}));
+    } catch { setNotice("日程の確定を確認できませんでした。もう一度確認するか、お店にご相談ください。"); }
+    finally { submitting.current=false;setBusy(false); }
+  }
+
   async function request(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || !token.current) return;
     const values = new FormData(event.currentTarget);
-    const selected = choice ? ticket?.slots[Number(choice)] : undefined;
-    const preference = selected ? { kind: "slot", slot: selected } : {
-      kind: "preferred", days: ["day1", "day2", "day3"].map(key => String(values.get(key) ?? "")).filter(Boolean),
+    const selected = dateMode === "available" && choice ? ticket?.slots[Number(choice)] : undefined;
+    const dates = Array.from({length:candidateCount},(_, index)=>String(values.get(`day${index}`) ?? ""));
+    const times = Array.from({length:candidateCount},(_, index)=>String(values.get(`time${index}`) ?? ""));
+    const preference = dateMode === "available" ? { kind: "slot", slot: selected } : {
+      kind: "preferred", days:dates, times, note:String(values.get("note") ?? ""),
     };
     const contact = experienceBookingContact.safeParse({
       realName: values.get("realName"),
@@ -131,7 +146,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
       ? giftRequestSchema.safeParse(pending.current)
       : giftRequestSchema.safeParse({ action: "request", token: token.current, requestId: crypto.randomUUID(), guests, preference, contact: contact.data, ...(proxy ? { proxy } : {}) });
     if (!draft.success || draft.data.action !== "request") {
-      setNotice("候補を1つ選ぶか、希望日を重複しないように1〜3日入れてください。");
+      setNotice("空いている日時を1つ選ぶか、希望日時を1〜3つ入れてください。");
       return;
     }
     submitting.current = true;
@@ -187,6 +202,12 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
           <p>受け取られた券は購入者の画面から予約できなくなります。再発行すると前のリンクは無効になります。</p>
         </div>}
       </details>}
+      {ticket.dateRequestDeclined && <p>希望日のリクエストは見送りになりました。別の日程はお店にご相談ください。</p>}
+      {ticket.state === "requested" && ticket.dateOffer && <section className="space-y-3 border border-usuzumi p-4">
+        <h2 className="font-serif text-lg text-konsumi">お店からの日程のご提案</h2>
+        <p>{ticket.dateOffer.slot.day} {ticket.dateOffer.slot.start}（日本時間）</p>
+        <button type="button" className={purchaseUi.primary} disabled={busy} onClick={()=>void acceptOfferedDate()}>この日時で予約を確定する</button>
+      </section>}
       {ticket.state === "open" && <form className="space-y-4 print:hidden" onSubmit={request}>
         <h2 className="font-serif text-lg text-konsumi">日程を申し込む</h2>
         <fieldset disabled={busy || pending.current !== null} className="space-y-3">
@@ -206,18 +227,36 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
           {proxy !== "purchaser" && <label className="block">予約される方のメールアドレス
             <input className={field} name="email" type="email" autoComplete="email" maxLength={254} required />
           </label>}
-          {ticket.availability === "unknown" && <p>空き枠を取得できませんでした。希望日をお知らせください。</p>}
-          {ticket.availability === "known" && !ticket.slots.length && <p>表示できる空き枠がありません。希望日をお知らせください。</p>}
-          {ticket.slots.length > 0 && <label className="block">候補日時（日本時間）
-            <select className={field} value={choice} onChange={event => setChoice(event.target.value)}>
-              <option value="">自分で希望日を入れる</option>
-              {ticket.slots.map((slot, index) => <option key={`${slot.day} ${slot.start}`} value={index}>{slot.day} {slot.start}</option>)}
-            </select>
-          </label>}
-          {!choice && ["day1", "day2", "day3"].map((name, index) => <label key={name} className="block">
-            第{index + 1}希望日{index > 0 ? "（任意）" : ""}
-            <input className={field} type="date" name={name} required={index === 0} />
-          </label>)}
+          <div className="grid gap-2 sm:grid-cols-2" aria-label="日程の選び方">
+            <button type="button" className={purchaseUi.secondary} aria-pressed={dateMode === "available"}
+              onClick={()=>setDateMode("available")}>空いている日から予約する</button>
+            <button type="button" className={purchaseUi.secondary} aria-pressed={dateMode === "preferred"}
+              onClick={()=>setDateMode("preferred")}>希望日をリクエストする</button>
+          </div>
+          {dateMode === "available" && <>
+            {ticket.availability === "unknown" && <p>空き枠を取得できませんでした。希望日をリクエストできます。</p>}
+            {ticket.availability === "known" && !ticket.slots.length && <p>表示できる空き枠がありません。希望日をリクエストできます。</p>}
+            {ticket.slots.length > 0 && <label className="block">空いている日時（日本時間）
+              <select className={field} value={choice} onChange={event => setChoice(event.target.value)} required>
+                <option value="">日時を選ぶ</option>
+                {ticket.slots.map((slot, index) => <option key={`${slot.day} ${slot.start}`} value={index}>{slot.day} {slot.start}</option>)}
+              </select>
+            </label>}
+          </>}
+          {dateMode === "preferred" && <>
+            <p>希望の開始日時を最大3つ選んでください。お店が確認してメールでご連絡します。</p>
+            {Array.from({length:candidateCount},(_, index)=><div className="grid gap-2 sm:grid-cols-2" key={index}>
+              <label>第{index+1}希望日<input className={field} type="date" name={`day${index}`} required /></label>
+              <label>開始時刻（日本時間）<input className={field} type="time" name={`time${index}`} required /></label>
+            </div>)}
+            <div className="flex flex-wrap gap-2">
+              {candidateCount < 3 && <button type="button" className={purchaseUi.secondary}
+                onClick={()=>setCandidateCount(count=>count+1)}>候補を追加</button>}
+              {candidateCount > 1 && <button type="button" className={purchaseUi.secondary}
+                onClick={()=>setCandidateCount(count=>count-1)}>最後の候補を外す</button>}
+            </div>
+            <label className="block">ひとこと（任意）<textarea className={field} name="note" maxLength={500} /></label>
+          </>}
           <label className="block">参加人数
             <select className={field} value={guests} onChange={event => setGuests(Number(event.target.value))}>
               {Array.from({length:ticket.purchasedGuests ?? 2},(_,index)=>index+1).map(count => <option key={count} value={count}>{count}名</option>)}
@@ -228,7 +267,9 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
               "1枚で2名まで。3名以上をご希望の場合はお店にお問い合わせください。"}
           </p>
         </fieldset>
-        <button className={purchaseUi.primary} disabled={busy}>{pending.current ? "同じ内容で受付を確認する" : "この内容で申し込む"}</button>
+        <button className={purchaseUi.primary} disabled={busy || (!pending.current && dateMode === "available" && !ticket.slots.length)}>
+          {pending.current ? "同じ内容で受付を確認する" : "この内容で申し込む"}
+        </button>
       </form>}
       {(ticket.state === "confirmed" || ticket.state === "changing") && Boolean(ticket.changeSlots?.length) && <form onSubmit={changeBooking} className="space-y-3 print:hidden">
         <label className="block">変更先の日時（日本時間）
