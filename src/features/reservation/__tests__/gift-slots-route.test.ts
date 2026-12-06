@@ -18,7 +18,7 @@ describe("購入前のギフト空き枠", () => {
       start: { dateTime: "2026-12-28T10:00:00+09:00" },
       end: { dateTime: "2026-12-28T11:30:00+09:00" },
     }] } });
-    const response = await GET();
+    const response = await GET(new Request("https://example.invalid/api/calendar/gift-slots"));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ slots: [{ day: "2026-12-28", start: "10:00" }] });
     expect(list).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
@@ -45,8 +45,8 @@ describe("購入前のギフト空き枠", () => {
 
   it("0件と読み取り失敗を区別する", async () => {
     list.mockResolvedValueOnce({ data: { items: [] } }).mockResolvedValueOnce({ data: { nextPageToken: "fixture" } });
-    expect(await (await GET()).json()).toEqual({ slots: [] });
-    const error = await GET();
+    expect(await (await GET(new Request("https://example.invalid/api/calendar/gift-slots"))).json()).toEqual({ slots: [] });
+    const error = await GET(new Request("https://example.invalid/api/calendar/gift-slots"));
     expect(error.status).toBe(503);
     expect(error.headers.get("cache-control")).toBe("no-store");
   });

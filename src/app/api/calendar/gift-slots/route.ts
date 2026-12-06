@@ -3,8 +3,8 @@ import { listGiftAvailableSlots } from "@/features/reservation/gift-calendar";
 
 export const runtime = "nodejs";
 
-export async function GET(request?: Request) {
-  const experience = request ? new URL(request.url).searchParams.get("experience") : null;
+export async function GET(request: Request) {
+  const experience = new URL(request.url).searchParams.get("experience");
   if (experience !== null && experience !== "group") {
     return Response.json({ error: "INVALID_EXPERIENCE" }, { status: 400 });
   }
