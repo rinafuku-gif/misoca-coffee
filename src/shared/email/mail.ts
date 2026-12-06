@@ -225,6 +225,17 @@ export async function sendGiftTicketEmailWithBody(params: {
   });
 }
 
+/** Called only by the signed, schedule-bound reminder endpoint. */
+export async function sendExperienceReminderEmail(address: string, message: { subject: string; text: string }) {
+  if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) throw Error("REMINDER_EMAIL_UNAVAILABLE");
+  await getTransporter().sendMail({
+    from: `三十日珈琲 <${process.env.GMAIL_USER}>`,
+    to: address,
+    subject: message.subject,
+    text: message.text,
+  });
+}
+
 // ---- 焙煎体験予約 メール -------------------------------------------------------
 
 export interface ReservationMailParams {
