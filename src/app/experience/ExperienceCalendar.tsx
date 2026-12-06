@@ -58,7 +58,11 @@ export function ExperienceCalendar() {
     <h3 className="font-serif text-lg text-konsumi">焙煎体験の空き状況</h3>
     <label className="block">体験の種類 <select value={kind} className="min-h-11 border border-usuzumi px-3"
       onChange={event=>{
-        setKind(event.target.value==="group"?"group":"private");
+        const choice=event.target.value==="group"?"group":"private";
+        setKind(choice);
+        if (choice==="private" && location.hash==="#group-availability") {
+          history.replaceState(history.state,"","#experience-availability");
+        }
         setSelection([]);
         sessionStorage.removeItem("misoca-experience-dates");
       }}>
