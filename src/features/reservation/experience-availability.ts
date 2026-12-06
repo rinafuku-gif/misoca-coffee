@@ -36,6 +36,8 @@ export function dayAvailability(input: {
 }) {
   const day = giftDateSchema.parse(input.day);
   const startOfDay = Date.parse(day + "T00:00:00+09:00");
+  const todayInJapan = Math.floor((input.at + 9 * 3_600_000) / dayMs);
+  const withinLeadTime = Math.floor((startOfDay + 9 * 3_600_000) / dayMs) <= todayInJapan + 1;
   const weekday = new Date(Date.parse(day + "T00:00:00Z")).getUTCDay();
   const local = (start: number, end: number) => ({
     start: startOfDay + start * minuteMs, end: startOfDay + end * minuteMs,
@@ -69,7 +71,7 @@ export function dayAvailability(input: {
   }
   const blocked = [...input.occupied, ...calendarBlocks, ...manualBlocks];
   const isOpen = (period: AvailabilityInterval) =>
-    period.start > input.at && period.start >= startOfDay && period.end <= startOfDay + dayMs &&
+    !withinLeadTime && period.start > input.at && period.start >= startOfDay && period.end <= startOfDay + dayMs &&
     period.start < period.end && !blocked.some(entry => overlaps(period, entry));
 
   const slots = input.published.filter(isOpen);

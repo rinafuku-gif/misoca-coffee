@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { dayAvailability } from "./experience-availability";
 
 const day = "2026-12-13";
-const at = Date.parse("2026-12-12T00:00:00+09:00");
+const at = Date.parse("2026-12-11T00:00:00+09:00");
 const time = (time: string) => Date.parse(day + "T" + time + ":00+09:00");
 const slot = { kind: "private" as const, start: time("10:00"), end: time("12:00") };
 const dayWith = (overrides: Partial<Parameters<typeof dayAvailability>[0]> = {}) => dayAvailability({
@@ -37,4 +37,12 @@ it("uses the most recent manual override in overlapping hours", () => {
   expect(dayWith({overrides:[
     {day,mode:"allow"},{day,mode:"block",hours:{start:600,end:720}},
   ]})).toMatchObject({status:"request",reasons:["manual"],slots:[]});
+});
+
+it("closes today and tomorrow at the Japan date boundary, including published slots and overrides", () => {
+  const overrides=[{day,mode:"allow" as const}];
+  for (const now of ["2026-12-11T15:00:00Z","2026-12-12T15:00:00Z"]) {
+    expect(dayWith({at:Date.parse(now),overrides})).toMatchObject({status:"closed",slots:[],requests:[]});
+  }
+  expect(dayWith({at:Date.parse("2026-12-11T14:59:59.999Z"),overrides}).status).toBe("immediate");
 });
