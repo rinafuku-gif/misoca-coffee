@@ -129,14 +129,14 @@ describe("郵便番号から住所（外部のサービスを使わない）", (
 describe("入力欄の見た目と操作", () => {
   const render = (form: CheckoutFormDraft, method: "shipping" | "local_delivery" | "store_pickup", errors = {}) =>
     renderToStaticMarkup(<CheckoutFormFields form={form} method={method} errors={errors} disabled={false} onChange={noop} onBlur={noop} />);
-  it("配送: 購入者・お届け先（ご購入者と同じ＝既定でオン）・備考・メルマガ（既定でオン）", () => {
+  it("配送: 購入者・お届け先（ご購入者と同じ＝既定でオン）・備考・メルマガ（既定でオフ）", () => {
     const html = render(emptyCheckoutForm, "shipping");
     for (const text of [formCopy.buyer, formCopy.recipient, formCopy.same, formCopy.postalCode, formCopy.remarksHint]) expect(html).toContain(text);
     expect(html.replace(/<[^>]+>/g, "")).toContain(formCopy.newsletter);
     expect(formCopy.remarksHint).toBe("お届け希望日時などがあればご記入ください（ご希望に添えない場合があります）");
     expect(formCopy.newsletter).toBe("三十日珈琲からのお知らせをメールで受け取る");
     const checkboxes = [...html.matchAll(/<input type="checkbox"[^>]*>/g)].map(m => m[0]);
-    expect(checkboxes).toHaveLength(2); expect(checkboxes[0]).toContain("checked"); expect(checkboxes[1]).toContain("checked");
+    expect(checkboxes).toHaveLength(2); expect(checkboxes[0]).toContain("checked"); expect(checkboxes[1]).not.toContain("checked");
     expect(html).not.toContain(formCopy.sender);
     for (const ac of ["name", "email", "tel", "shipping postal-code", "shipping address-level1", "shipping address-line1"]) expect(html.toLowerCase()).toContain(`autocomplete="${ac}"`);
   });
@@ -158,12 +158,12 @@ describe("入力欄の見た目と操作", () => {
     expect(render({ ...filled, postalCode: "1000001" }, "local_delivery")).toContain("上野原市内のご住所のみお届けできます");
     expect(render(filled, "local_delivery")).not.toContain("上野原市内のご住所のみお届けできます");
   });
-  it("メルマガ: 初めて開いた人は最初からオン。すぐ下に説明があり、チェック欄とつながる", () => {
-    expect(emptyCheckoutForm.newsletter).toBe(true);
-    expect(formCopy.newsletterNote).toBe("チェックを入れたままご購入いただくと、三十日珈琲からのお知らせメールの配信に同意したことになります。不要な方はチェックを外してください。配信はメール内のリンクからいつでも止められます。");
+  it("メルマガ: 初めて開いた人は最初はオフ。すぐ下に説明があり、チェック欄とつながる", () => {
+    expect(emptyCheckoutForm.newsletter).toBe(false);
+    expect(formCopy.newsletterNote).toBe("お知らせメールを希望する場合はチェックしてください。配信はメール内のリンクからいつでも止められます。");
     const html = render(emptyCheckoutForm, "shipping");
     const checkbox = [...html.matchAll(/<input type="checkbox"[^>]*>/g)].map(m => m[0])[1];
-    expect(checkbox).toContain("checked"); expect(checkbox).toContain(`aria-describedby="${newsletterNoteId}"`);
+    expect(checkbox).not.toContain("checked"); expect(checkbox).toContain(`aria-describedby="${newsletterNoteId}"`);
     // チェック欄の文字も説明も16px（text-base）。説明は label のすぐ後・同じまとまりの中で、本文と同じ墨色・行間は詰める（小さすぎ・薄すぎにしない）。
     // 押せる範囲は label（高さ48px以上）のまま。説明は label に重ねない（負の余白なし）。
     // 見出しの役のチェック欄は中くらいの太さ。「メールで受け取る」は言葉の途中で折り返さない。説明との間は 6px（mt-1.5）。
@@ -189,19 +189,21 @@ describe("入力欄の見た目と操作", () => {
     expect([...off.matchAll(/<input type="checkbox"[^>]*>/g)].map(m => m[0])[1]).not.toContain("checked");
     expect(off).toContain(formCopy.newsletterNote);
     expect(checkoutFormWire({ ...filled, newsletter: false }, "shipping").newsletter).toBe(false);
-    expect(checkoutFormWire(filled, "shipping").newsletter).toBe(true);
+    expect(checkoutFormWire({...filled,newsletter:true}, "shipping").newsletter).toBe(true);
   });
-  it("メルマガ: 下書きに残った false（本人が外した）はそのまま。下書きがない・壊れているときだけ初期値のオン", () => {
+  it("メルマガ: 下書きに残った false（本人が外した）はそのまま。下書きがない・壊れているときはオフ", () => {
     const map = new Map<string, string>(); const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
-    expect(readCheckoutFormDraft(storage).newsletter).toBe(true);
+    expect(readCheckoutFormDraft(storage).newsletter).toBe(false);
+    map.set("misoca-checkout-form-v1", JSON.stringify({ ...filled, newsletter: true }));
+    expect(readCheckoutFormDraft(storage)).toEqual({ ...filled, newsletter: false });
     writeCheckoutFormDraft(storage, { ...filled, newsletter: false }); expect(readCheckoutFormDraft(storage).newsletter).toBe(false);
     map.set(CHECKOUT_FORM_STORAGE_KEY, JSON.stringify({ ...filled, newsletter: false })); expect(readCheckoutFormDraft(storage)).toEqual({ ...filled, newsletter: false });
-    map.set(CHECKOUT_FORM_STORAGE_KEY, "{"); expect(readCheckoutFormDraft(storage).newsletter).toBe(true);
+    map.set(CHECKOUT_FORM_STORAGE_KEY, "{"); expect(readCheckoutFormDraft(storage).newsletter).toBe(false);
   });
   it("メルマガ: 外したチェックは「戻る」や再読み込みで勝手に戻らない（下書きに false が残り、開き直しても外れたまま）", () => {
     const map = new Map<string, string>(); const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
-    // 初めて開く → オン。本人が外す（画面と同じく、変えるたびに下書きへ書く）。
-    let form = readCheckoutFormDraft(storage); expect(form.newsletter).toBe(true);
+    // 本人がオンにしてから外す（画面と同じく、変えるたびに下書きへ書く）。
+    let form = { ...readCheckoutFormDraft(storage), newsletter: true };
     const inputs: ReactElement<{ onChange(event: { target: { checked: boolean } }): void }>[] = [];
     const walk = (node: ReactNode) => {
       if (Array.isArray(node)) node.forEach(walk);

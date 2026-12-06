@@ -22,11 +22,10 @@ export interface CheckoutFormDraft {
   postalCode: string; prefecture: string; city: string; line1: string; line2: string;
   sender: Sender; remarks: string; newsletter: boolean; giftCard?: string;
 }
-/** メルマガは最初からオン（外せる）。下書きに残った本人の選択（false を含む）は
- * readCheckoutFormDraft がそのまま返すので、この初期値で上書きしない。 */
+/** メルマガは明示的に選択するまでオフ。旧下書きの初期値は引き継がない。 */
 export const emptyCheckoutForm: CheckoutFormDraft = {
   buyerName: "", buyerEmail: "", buyerPhone: "", sameAsBuyer: true, recipientName: "", recipientPhone: "",
-  postalCode: "", prefecture: "", city: "", line1: "", line2: "", sender: "buyer", remarks: "", newsletter: true,
+  postalCode: "", prefecture: "", city: "", line1: "", line2: "", sender: "buyer", remarks: "", newsletter: false,
 };
 export type FormField = Exclude<keyof CheckoutFormDraft, "sameAsBuyer" | "sender" | "newsletter" | "giftCard">;
 export type FormErrors = Partial<Record<FormField, string>>;
@@ -138,14 +137,20 @@ export function checkoutFormWire(form: CheckoutFormDraft, method: DeliveryMethod
 
 /** The draft is kept in this tab only (sessionStorage), so a reload or the way
  * back from Stripe does not lose what was typed. Never sent anywhere by itself. */
-export const CHECKOUT_FORM_STORAGE_KEY = "misoca-checkout-form-v1";
+const legacyCheckoutFormStorageKey = "misoca-checkout-form-v1";
+export const CHECKOUT_FORM_STORAGE_KEY = "misoca-checkout-form-v2";
 const draftText = z.string().max(1000);
 const draftSchema = z.object({
   buyerName: draftText, buyerEmail: draftText, buyerPhone: draftText, sameAsBuyer: z.boolean(), recipientName: draftText, recipientPhone: draftText,
   postalCode: draftText, prefecture: draftText, city: draftText, line1: draftText, line2: draftText, sender: z.enum(["buyer", "shop"]), remarks: draftText, newsletter: z.boolean(),
 }).strict() satisfies z.ZodType<CheckoutFormDraft>;
 export function readCheckoutFormDraft(storage: Pick<Storage, "getItem">): CheckoutFormDraft {
-  try { const parsed = draftSchema.safeParse(JSON.parse(storage.getItem(CHECKOUT_FORM_STORAGE_KEY) ?? "null")); return parsed.success ? parsed.data : emptyCheckoutForm; }
+  try {
+    const current = storage.getItem(CHECKOUT_FORM_STORAGE_KEY);
+    const parsed = draftSchema.safeParse(JSON.parse(current ?? storage.getItem(legacyCheckoutFormStorageKey) ?? "null"));
+    if (!parsed.success) return emptyCheckoutForm;
+    return current === null ? { ...parsed.data, newsletter: false } : parsed.data;
+  }
   catch { return emptyCheckoutForm; }
 }
 export function writeCheckoutFormDraft(storage: Pick<Storage, "setItem">, form: CheckoutFormDraft) {
