@@ -29,7 +29,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
   const [notice, setNotice] = useState("");
   const [choice, setChoice] = useState("");
   const [dateMode, setDateMode] = useState<"available" | "preferred">("available");
-  const [candidateCount, setCandidateCount] = useState(1);
+
   const [guests, setGuests] = useState(2);
   const [lineTrialAllowed,setLineTrialAllowed] = useState(false);
   const [lineBusy, setLineBusy] = useState(false);
@@ -132,8 +132,8 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
     if (submitting.current || !token.current) return;
     const values = new FormData(event.currentTarget);
     const selected = dateMode === "available" && choice ? ticket?.slots[Number(choice)] : undefined;
-    const dates = Array.from({length:candidateCount},(_, index)=>String(values.get(`day${index}`) ?? ""));
-    const times = Array.from({length:candidateCount},(_, index)=>String(values.get(`time${index}`) ?? ""));
+    const dates = Array.from({length:3},(_, index)=>String(values.get(`day${index}`) ?? ""));
+    const times = Array.from({length:3},(_, index)=>String(values.get(`time${index}`) ?? ""));
     const preference = dateMode === "available" ? { kind: "slot", slot: selected } : {
       kind: "preferred", days:dates, times, note:String(values.get("note") ?? ""),
       channel:values.get("channel")==="line" && !proxy ? "line" : "email",
@@ -150,7 +150,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
       ? giftRequestSchema.safeParse(pending.current)
       : giftRequestSchema.safeParse({ action: "request", token: token.current, requestId: crypto.randomUUID(), guests, preference, contact: contact.data, ...(proxy ? { proxy } : {}) });
     if (!draft.success || draft.data.action !== "request") {
-      setNotice("空いている日時を1つ選ぶか、希望日時を1〜3つ入れてください。");
+      setNotice("空いている日時を1つ選ぶか、異なる3日とそれぞれの開始時刻を入力してください。");
       return;
     }
     submitting.current = true;
@@ -254,17 +254,11 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
             </label>}
           </>}
           {dateMode === "preferred" && <>
-            <p>希望の開始日時を最大3つ選んでください。お店が確認してご連絡します。</p>
-            {Array.from({length:candidateCount},(_, index)=><div className="grid gap-2 sm:grid-cols-2" key={index}>
+            <p>異なる3日を選び、それぞれの開始時刻を入力してください。お店が確認してご連絡します。</p>
+            {Array.from({length:3},(_, index)=><div className="grid gap-2 sm:grid-cols-2" key={index}>
               <label>第{index+1}希望日<input className={field} type="date" name={`day${index}`} required /></label>
               <label>開始時刻（日本時間）<input className={field} type="time" name={`time${index}`} required /></label>
             </div>)}
-            <div className="flex flex-wrap gap-2">
-              {candidateCount < 3 && <button type="button" className={purchaseUi.secondary}
-                onClick={()=>setCandidateCount(count=>count+1)}>候補を追加</button>}
-              {candidateCount > 1 && <button type="button" className={purchaseUi.secondary}
-                onClick={()=>setCandidateCount(count=>count-1)}>最後の候補を外す</button>}
-            </div>
             {!proxy && process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" && <label className="block">連絡手段
               <select className={field} name="channel">
                 <option value="email">メール</option><option value="line">LINE（申込後に連携）</option>
