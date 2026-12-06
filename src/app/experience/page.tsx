@@ -117,7 +117,10 @@ export default function ExperiencePage() {
             <p>{experienceCancellationPolicy}</p>
             <p className="mt-2">{experienceReschedulePolicy}</p>
           </div>
-          <div id="experience-availability" className="mx-auto mt-8 max-w-md scroll-mt-28 text-center"><GiftAvailability /></div>
+          <div id="experience-availability" className="mx-auto mt-8 max-w-md scroll-mt-28 text-center">
+            <GiftAvailability experience="group" />
+            <GiftAvailability />
+          </div>
 
           <ScrollReveal delay={0.3}>
             <div className="max-w-3xl mx-auto mt-14 space-y-3">

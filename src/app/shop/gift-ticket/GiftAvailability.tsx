@@ -7,7 +7,7 @@ import { giftSlotSchema } from "@/features/shop/gift-ticket-contract";
 
 const availability = z.object({ slots: z.array(giftSlotSchema).max(30) });
 
-export function GiftAvailability() {
+export function GiftAvailability({ experience }: { experience?: "group" } = {}) {
   const [slots, setSlots] = useState<z.infer<typeof giftSlotSchema>[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -16,7 +16,7 @@ export function GiftAvailability() {
     setLoading(true);
     setFailed(false);
     try {
-      const response = await fetch("/api/calendar/gift-slots", { signal: AbortSignal.timeout(6000) });
+      const response = await fetch(experience === "group" ? "/api/calendar/gift-slots?experience=group" : "/api/calendar/gift-slots", { signal: AbortSignal.timeout(6000) });
       if (!response.ok) throw new Error("GIFT_CALENDAR_UNAVAILABLE");
       setSlots(availability.parse(await response.json()).slots);
     } catch {
@@ -30,7 +30,7 @@ export function GiftAvailability() {
   return <div className="mb-5 border-y border-usuzumi py-4 text-sm text-haicha">
     <button type="button" onClick={() => void load()} disabled={loading}
       className="min-h-11 text-karekusa underline underline-offset-4 disabled:opacity-60">
-      {loading ? "空き枠を確認中…" : "予約できる日時を確認する"}
+      {loading ? "空き枠を確認中…" : experience === "group" ? "グループの空き日時を確認する" : "予約できる日時を確認する"}
     </button>
     <div aria-live="polite">
       {failed && <p>空き枠を取得できませんでした。公式 LINE かメールでお問い合わせください。</p>}
