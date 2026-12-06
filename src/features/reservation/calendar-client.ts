@@ -18,16 +18,25 @@ export function getCalendarClient() {
     }
     return google.calendar({ version: "v3", rootUrl: `http://127.0.0.1:${fixture}/` });
   }
-  if (!auth) {
-    const path = process.env.GOOGLE_APPLICATION_CREDENTIALS;
-    const base64 = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
-    if (!path && !base64) throw new Error("CALENDAR_NOT_CONFIGURED");
-    const credentials = JSON.parse(path ? readFileSync(path, "utf8") : Buffer.from(base64!, "base64").toString("utf8"));
-    auth = new google.auth.JWT({
-      email: credentials.client_email,
-      key: credentials.private_key,
-      scopes: ["https://www.googleapis.com/auth/calendar.events"],
-    });
-  }
+  auth ??= calendarAuth("calendar.events");
   return google.calendar({ version: "v3", auth });
+}
+
+let freeBusyAuth: InstanceType<typeof google.auth.JWT> | undefined;
+
+export function getCalendarFreeBusyClient() {
+  freeBusyAuth ??= calendarAuth("calendar.events.freebusy");
+  return google.calendar({ version: "v3", auth: freeBusyAuth });
+}
+
+function calendarAuth(scope: string) {
+  const path = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  const base64 = process.env.GOOGLE_SERVICE_ACCOUNT_JSON;
+  if (!path && !base64) throw new Error("CALENDAR_NOT_CONFIGURED");
+  const credentials = JSON.parse(path ? readFileSync(path, "utf8") : Buffer.from(base64!, "base64").toString("utf8"));
+  return new google.auth.JWT({
+    email: credentials.client_email,
+    key: credentials.private_key,
+    scopes: [`https://www.googleapis.com/auth/${scope}`],
+  });
 }
