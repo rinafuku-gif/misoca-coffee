@@ -67,7 +67,7 @@ export function ExperienceCalendar() {
         sessionStorage.removeItem("misoca-experience-dates");
       }}>
       <option value="private">プライベート</option>
-      <option value="group">グループ焙煎レッスン</option>
+      <option value="group">グループ焙煎体験</option>
     </select></label>
     {error ? <p role="status">空き状況を確認できませんでした。時間をおいて開き直してください。</p>
       : days ? <ExperienceAvailabilityMonth month={month} days={days} onMonthChange={move} onChoose={choose} />
