@@ -228,7 +228,11 @@ export async function sendGiftTicketEmailWithBody(params: {
 /** Called only by the signed, schedule-bound reminder endpoint. */
 export async function sendExperienceReminderEmail(address: string, message: { subject: string; text: string }) {
   if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) throw Error("REMINDER_EMAIL_UNAVAILABLE");
-  await getTransporter().sendMail({
+  const transporter=nodemailer.createTransport({service:"gmail",
+    auth:{user:process.env.GMAIL_USER,pass:process.env.GMAIL_APP_PASSWORD},
+    connectionTimeout:5000,greetingTimeout:5000,socketTimeout:7000,
+  });
+  await transporter.sendMail({
     from: `三十日珈琲 <${process.env.GMAIL_USER}>`,
     to: address,
     subject: message.subject,

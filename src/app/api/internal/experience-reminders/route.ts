@@ -54,6 +54,14 @@ export async function POST(request: Request) {
       contact:{...input.contact,line:null}};
     if (dueExperienceReminder(booking,input.scheduledAt) !== input.stage) return reply(400);
     try {
+      if (form.kind === "calendar") {
+        const {data}=await getCalendarClient().events.get({calendarId:getCalendarId(),eventId:form.eventId},{timeout:3500,retry:false});
+        const current=directCalendarReminderBookings([data]).find(row=>row.id===form.reservationRef);
+        if (!current || current.startsAt!==input.startsAt || current.revision!==input.revision ||
+            current.contact.email.toLowerCase()!==input.contact.email.toLowerCase() ||
+            current.contact.realName!==input.contact.realName ||
+            dueExperienceReminder(current,input.scheduledAt)!==input.stage) return reply(409);
+      }
       const claim = await fetch(internalTarget("/api/internal/experience-reminder-receipts"),{
         method:"POST",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(3500),
         headers:{authorization:"Bearer "+key,"content-type":"application/json"},
@@ -65,6 +73,7 @@ export async function POST(request: Request) {
       const url = new URL("/experience/preparation",origin);
       url.hash = new URLSearchParams({form:input.form}).toString();
       const copy = experienceReminderCopy({...booking,preparation:{url:url.href,answered}},input.stage);
+      if (!isExperienceReminderRun(input.scheduledAt,Date.now())) return reply(503);
       await sendExperienceReminderEmail(input.contact.email,copy.email);
       return reply(204);
     } catch { return reply(503); }
