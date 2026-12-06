@@ -50,6 +50,6 @@ export function GroupTicketPurchase() {
     </label>
     <button type="button" className={purchaseUi.primary} onClick={add} disabled={!selected}>カートに入れる</button>
     {notice && <p role="status">{notice}</p>}
-    {added && <Link href="/shop/cart" className={purchaseUi.secondary}>カートを見る</Link>}
+    {added && <Link href="/shop/order?cart=1" className={purchaseUi.secondary}>カートを見る</Link>}
   </div>;
 }
