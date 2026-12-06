@@ -82,7 +82,7 @@ export default function ExperiencePage() {
                   {pricing.groupPlan.eyebrow}
                 </p>
                 <h3 className="font-serif text-xl text-konsumi mb-6">
-                  グループ焙煎レッスン
+                  グループ焙煎体験
                 </h3>
                 <p className="mb-1 text-4xl font-light text-gold">
                   {GROUP_PLAN_PRICE}
