@@ -10,7 +10,15 @@ it("uses the first-party form and only reminds unanswered customers on the previ
     const copy = preparationReminderCopy({ ...options, stage });
     expect(copy.line).toContain(options.preparation.url);
     expect(copy.email.text).toContain(options.preparation.url);
-    expect(copy.line.includes("まだ届いていません")).toBe(stage === "day");
+    expect(copy.line.includes("まだこちらに届いていない")).toBe(stage === "day");
+    expect(copy.email.text.includes("まだこちらに届いていない")).toBe(stage === "day");
+    expect(copy.email.text).toContain("架空様");
+    expect(copy.line).toContain("12月13日 10:00");
+    expect(copy.email.text).not.toContain("焙きたての香り");
+    if (stage === "day") {
+      expect(copy.line).toContain("豆と一緒にお待ちしております");
+      expect(copy.email.text).toContain("コーヒーの香りがする築300年の長屋門の焙煎所で、お待ちしております。");
+    }
   }
   const complete = preparationReminderCopy({
     ...options, stage: "day", preparation: { ...options.preparation, answered: true },
