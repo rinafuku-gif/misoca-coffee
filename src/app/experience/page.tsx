@@ -60,20 +60,14 @@ export default function ExperiencePage() {
 
           <div className="grid gap-6 lg:grid-cols-3">
             {[
-              { purpose: "self" as const, title: "自分で体験する", note: "購入者のメールアドレスにチケットが届きます。予約後は LINE でも案内を受け取れます。" },
+              { purpose: "self" as const, title: "プライベート焙煎体験", note: "購入者のメールアドレスにチケットが届きます。予約後は LINE でも案内を受け取れます。" },
               { purpose: "gift" as const, title: "ギフトで贈る", note: purchaserGiftHandoffEnabled ? "チケットは購入者に届きます。贈る用のリンクを LINE などで渡せます。代理での予約もできます。" : "チケットは購入者に届きます。贈り方は公式LINEかメールでご相談ください。" },
             ].map(plan => <ScrollReveal key={plan.purpose} direction="up">
               <article className="flex h-full flex-col rounded-sm bg-white p-8 text-center shadow-sm ring-1 ring-gold/40">
                 <h3 className="mb-6 font-serif text-xl text-konsumi">{plan.title}</h3>
                 <p className="mb-1 text-4xl font-light text-gold">{PERSONAL_PLAN_PRICE}</p>
                 <p className="mb-6 text-xs text-haicha">{pricing.personalPlan.priceNote}</p>
-                <p className="mb-5 text-sm text-haicha">
-                  3名からは1名追加ごとに ¥4,400。購入手続きで人数を選べます。10名以上はお店にご相談ください。
-                </p>
-                <p className="mb-5 text-sm text-haicha">{plan.note}</p>
-                <ul className="mb-8 space-y-3 text-left text-sm text-haicha">
-                  {pricing.personalPlan.features.slice(0, -1).map(feature => <li key={feature}>{feature}</li>)}
-                </ul>
+                <p className="mb-8 text-sm text-haicha">{plan.note}</p>
                 <div className="mt-auto">
                   <GiftPurchase purpose={plan.purpose} />
                   {plan.purpose === "gift" && <Link href="/shop/gift-ticket" className="inline-flex min-h-11 items-center text-sm text-karekusa underline underline-offset-4">ギフトの贈り方を見る</Link>}
@@ -113,6 +107,14 @@ export default function ExperiencePage() {
             </ScrollReveal>
           </div>
 
+          <div className="mx-auto mt-8 max-w-3xl space-y-3 text-center text-sm text-haicha">
+            <h3 className="font-serif text-base text-konsumi">プライベート焙煎体験・ギフト共通</h3>
+            <ul className="flex flex-wrap justify-center gap-x-5 gap-y-2">
+              {pricing.personalPlan.features.slice(0, -1).map(feature => <li key={feature}>{feature}</li>)}
+            </ul>
+            <p>3名からは1名追加ごとに ¥4,400。購入手続きで人数を選べます。10名以上はお店にご相談ください。</p>
+          </div>
+
           <div className="mx-auto mt-8 max-w-2xl text-center text-sm text-haicha">
             <p>{experienceCancellationPolicy}</p>
             <p className="mt-2">{experienceReschedulePolicy}</p>
@@ -146,14 +148,9 @@ export default function ExperiencePage() {
             <h2 className="font-serif text-xl md:text-2xl text-center text-konsumi tracking-wider font-light mb-6">
               {flow.heading}
             </h2>
-            <p className="text-center text-haicha text-sm mb-2">
+            <p className="text-center text-haicha text-sm mb-6">
               {flow.subheading}
             </p>
-            <div className="mb-4 text-center">
-              <a href="#roast-diagnosis" className="inline-flex min-h-11 items-center text-sm font-medium text-karekusa underline underline-offset-4 hover:text-karekusa-dark">
-                焙煎の好み診断へ
-              </a>
-            </div>
             <div className="w-16 h-px bg-gold mx-auto mb-16 md:mb-20" />
           </ScrollReveal>
 
