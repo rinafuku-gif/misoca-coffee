@@ -1,3 +1,4 @@
+import { canAcceptExperienceTime, getExperienceMonth } from "@/features/reservation/experience-month-service";
 import { previousSiteOrigin, siteOrigin } from "@/shared/site-origin";
 import { dueExperienceReminder, experienceReminderCopy } from "@/features/reservation/experience-reminders";
 import { preparationLink } from "@/features/reservation/experience-preparation-link";
@@ -36,6 +37,25 @@ export async function POST(request: Request) {
   const command = parsed.data;
   if ((command.action === "cancel-trial" || command.action === "prepare-trial" || command.action === "cleanup-trial" || command.action === "confirm-ordinary-trial") && !trial) return json({ error: "GIFT_CALENDAR_DENIED" }, 403);
   try {
+    if (command.action === "experience-request-times") {
+      if (trial) return json({error:"GIFT_CALENDAR_DENIED"},403);
+      const dates=await Promise.all(command.slots.map(async slot=>{
+        const [year,month]=slot.day.split("-").map(Number);
+        const days=await getExperienceMonth(year,month,command.kind);
+        const day=days.find(value=>value.day===slot.day);
+        return day?.requestStarts.includes(slot.start)===true;
+      }));
+      return json({allowed:dates.every(Boolean)});
+    }
+    if (command.action === "experience-availability-admin") {
+      if (trial) return json({error:"GIFT_CALENDAR_DENIED"},403);
+      const [year,month]=command.month.split("-").map(Number);
+      const now=new Date(Date.now()+9*3_600_000);
+      const distance=(year-now.getUTCFullYear())*12+month-now.getUTCMonth()-1;
+      if(distance < 0 || distance > 6) return json({error:"GIFT_CALENDAR_INVALID"},400);
+      const days=await getExperienceMonth(year,month,"private");
+      return json({days:days.map(({day,reasons})=>({day,reasons}))});
+    }
     const calendar = getCalendarClient();
     const calendarId = getCalendarId();
     const timeout = { timeout: 3500, retry: false };
@@ -200,6 +220,8 @@ export async function POST(request: Request) {
     if (command.action === "cancel-trial") return json({ state: await port.cancelTrial(command) });
     if (command.action === "available") return json({ slots: await port.available() });
     if (command.action === "release") return json({ state: await port.release(command) });
+    if (command.action === "confirm" && !trial &&
+        !await canAcceptExperienceTime(command.slot.day,command.slot.start,command.experience ?? "private")) return json({state:"unavailable"});
     return json({ state: command.action === "confirm" ? await port.confirm(command) : await port.observe(command) });
   } catch { return json({ error: "GIFT_CALENDAR_UNAVAILABLE" }, 503); }
 }

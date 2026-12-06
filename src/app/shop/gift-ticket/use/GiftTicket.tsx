@@ -5,7 +5,7 @@ import { experienceCancellationPolicy, experienceReschedulePolicy } from "@/feat
 import { giftCancellationCopy } from "@/features/shop/gift-cancellation-copy";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
-import { giftRequestSchema, giftTicketResponseSchema, giftTokenSchema } from "@/features/shop/gift-ticket-contract";
+import { giftDateSchema, giftRequestSchema, giftTicketResponseSchema, giftTokenSchema } from "@/features/shop/gift-ticket-contract";
 import { postPurchase } from "@/features/shop/purchase-catalog";
 import { purchaseUi } from "@/features/shop/components/purchase-ui";
 import { experienceBookingContact } from "@/features/reservation/experience-reminders";
@@ -22,6 +22,11 @@ type Input = z.infer<typeof giftRequestSchema>;
 const field = "mt-1 block min-h-11 w-full rounded-sm border border-usuzumi bg-kominka-white px-3 py-2 text-base";
 const unavailable = "チケットを確認できませんでした。受け取ったリンクから開くか、お店にお問い合わせください。";
 
+const calendarSelectionSchema = z.object({
+  kind:z.enum(["private","group"]),
+  dates:z.array(z.object({day:giftDateSchema,start:z.string().regex(/^\d{2}:\d{2}$/),kind:z.enum(["immediate","request"])})).max(3),
+});
+
 export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
   const token = useRef<string | null>(initialToken ?? null);
   const pending = useRef<Extract<Input, { action: "request" }> | null>(null);
@@ -32,6 +37,23 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
   const [choice, setChoice] = useState("");
   const [dateMode, setDateMode] = useState<"available" | "preferred">("available");
 
+  const [calendarDates,setCalendarDates]=useState<z.infer<typeof calendarSelectionSchema>["dates"]>([]);
+  useEffect(()=>{
+    if (ticket?.state !== "open") return;
+    try {
+      const selected=calendarSelectionSchema.safeParse(JSON.parse(sessionStorage.getItem("misoca-experience-dates") ?? "null"));
+      if (!selected.success || selected.data.kind !== (ticket.experience ?? "private")) return;
+      const dates=selected.data.dates;
+      const first=dates[0];
+      if (first?.kind === "request" && ticket.dateRequests) {
+        setCalendarDates(dates);
+        setDateMode("preferred");
+      } else if (first?.kind === "immediate") {
+        const index=ticket.slots.findIndex(slot=>slot.day===first.day && first.start===slot.start);
+        if (index >= 0) setChoice(String(index));
+      }
+    } catch { /* The ticket still accepts direct date selection. */ }
+  },[ticket]);
   const [guests, setGuests] = useState(2);
   const [lineTrialAllowed,setLineTrialAllowed] = useState(false);
   const [lineBusy, setLineBusy] = useState(false);
@@ -258,8 +280,8 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
           {dateMode === "preferred" && <>
             <p>異なる3日を選び、それぞれの開始時刻を入力してください。お店が確認してご連絡します。</p>
             {Array.from({length:3},(_, index)=><div className="grid gap-2 sm:grid-cols-2" key={index}>
-              <label>第{index+1}希望日<input className={field} type="date" name={`day${index}`} required /></label>
-              <label>開始時刻（日本時間）<input className={field} type="time" name={`time${index}`} required /></label>
+              <label>第{index+1}希望日<input className={field} type="date" name={`day${index}`} defaultValue={calendarDates[index]?.day} required /></label>
+              <label>開始時刻（日本時間）<input className={field} type="time" name={`time${index}`} defaultValue={calendarDates[index]?.start} required /></label>
             </div>)}
             {!proxy && process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" && <label className="block">連絡手段
               <select className={field} name="channel">

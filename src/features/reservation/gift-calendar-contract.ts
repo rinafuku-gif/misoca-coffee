@@ -7,6 +7,8 @@ const booking = {
   slot: giftSlotSchema, guests: z.number().int().min(1).max(9), previous: giftSlotSchema.nullable(),
 };
 export const giftCalendarInput = z.discriminatedUnion("action", [
+  z.object({ action:z.literal("experience-request-times"), kind:z.enum(["private","group"]), slots:z.array(giftSlotSchema).length(3) }).strict(),
+  z.object({ action:z.literal("experience-availability-admin"), month:z.string().regex(/^20\d{2}-(?:0[1-9]|1[0-2])$/) }).strict(),
   z.object({ action: z.literal("available"),experience:z.literal("group").optional() }).strict(),
   z.object({ action: z.literal("customer-history"), at: z.number().int().positive(),
     scope: z.discriminatedUnion("action", [

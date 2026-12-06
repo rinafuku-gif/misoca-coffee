@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+vi.mock("../experience-month-service",()=>({canAcceptExperienceTime:async()=>true}));
 import { POST } from "@/app/api/internal/gift-calendar/route";
 import { giftCalendarTrial } from "../gift-calendar";
 

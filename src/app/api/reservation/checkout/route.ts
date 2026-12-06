@@ -1,9 +1,10 @@
+import { canAcceptExperienceTime } from "@/features/reservation/experience-month-service";
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { siteOrigin } from "@/shared/site-origin";
 import { getStripe } from "@/shared/payments/stripe";
 import { reservationLineCampaign } from "@/features/reservation/line-attribution";
-import { isSlotAvailable, getGroupRemainingCapacity } from "@/features/reservation/google-calendar";
+import { isSlotAvailable, getGroupRemainingCapacity, getSlotDateTime } from "@/features/reservation/google-calendar";
 import { calculatePrice, isValidExperienceType, isFreeArea, calculateTransportFee } from "@/features/reservation/pricing";
 import { sanitizeString, isValidEmail } from "@/shared/validation";
 
@@ -172,6 +173,10 @@ export async function POST(request: NextRequest) {
   let available: boolean;
   try {
     available = await isSlotAvailable(eventId, { type: experienceTypeRaw });
+    if (available && (experienceTypeRaw === "プライベート焙煎体験" || isGroupExperience)) {
+      const slot=await getSlotDateTime(eventId);
+      available=await canAcceptExperienceTime(slot.date,slot.startTime,isGroupExperience ? "group" : "private",slot.endTime);
+    }
   } catch {
     return NextResponse.json(
       { error: "空き確認に失敗しました。しばらくしてから再度お試しください" },

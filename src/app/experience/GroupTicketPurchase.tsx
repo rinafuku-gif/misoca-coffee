@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { purchaseUi } from "@/features/shop/components/purchase-ui";
 import { reportPublicCommerce } from "@/features/discovery/commerce-events";
@@ -50,6 +49,6 @@ export function GroupTicketPurchase() {
     </label>
     <button type="button" className={purchaseUi.primary} onClick={add} disabled={!selected}>カートに入れる</button>
     {notice && <p role="status">{notice}</p>}
-    {added && <Link href="/shop/order?cart=1" className={purchaseUi.secondary}>カートを見る</Link>}
+    {added && <a href="/shop/order?cart=1" className={purchaseUi.secondary}>カートを見る</a>}
   </div>;
 }

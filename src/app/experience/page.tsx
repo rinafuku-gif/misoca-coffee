@@ -9,7 +9,7 @@ import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 import { ExperienceClientSections } from "./ExperienceClientSections";
 import { GroupTicketPurchase } from "./GroupTicketPurchase";
 import { GiftPurchase } from "../shop/gift-ticket/GiftPurchase";
-import { GiftAvailability } from "../shop/gift-ticket/GiftAvailability";
+import { ExperienceCalendar } from "./ExperienceCalendar";
 import { RoastDiagnosis } from "./RoastDiagnosis";
 import content from "@content/pages/experience.json";
 
@@ -104,7 +104,7 @@ export default function ExperiencePage() {
                 </ul>
                 <GroupTicketPurchase />
                 <Link
-                  href="#experience-availability"
+                  href="#group-availability"
                   className="inline-block border border-karekusa/30 text-karekusa hover:bg-karekusa hover:text-white px-8 py-4 text-xs tracking-[0.2em] transition-all duration-500 w-full"
                 >
                   {pricing.groupPlan.ctaLabel}
@@ -117,9 +117,8 @@ export default function ExperiencePage() {
             <p>{experienceCancellationPolicy}</p>
             <p className="mt-2">{experienceReschedulePolicy}</p>
           </div>
-          <div id="experience-availability" className="mx-auto mt-8 max-w-md scroll-mt-28 text-center">
-            <GiftAvailability experience="group" />
-            <GiftAvailability />
+          <div id="experience-availability" className="mx-auto mt-8 max-w-2xl scroll-mt-28 text-center">
+            <ExperienceCalendar />
           </div>
 
           <ScrollReveal delay={0.3}>
