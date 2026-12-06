@@ -1,8 +1,16 @@
 import { readFileSync } from "node:fs";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { createRequire } from "node:module";
 import { expect, it } from "vitest";
 import { createExperienceDateRequests } from "./experience-date-request";
 import { createExperienceDateRequestStore } from "./experience-date-request-store";
+
+const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as {
+  DatabaseSync: new(path:string) => {
+    exec(query:string):void;
+    prepare(query:string):{get(...values:(number|string|null)[]):Record<string,unknown>|undefined};
+    close():void;
+  };
+};
 
 it("stores one active request per paid voucher and queues each committed notice once", async () => {
   const sql = new DatabaseSync(":memory:");
@@ -12,7 +20,7 @@ it("stores one active request per paid voucher and queues each committed notice 
     const store=createExperienceDateRequestStore({
       prepare(query) {
         const statement=sql.prepare(query);
-        function bind(...values:SQLInputValue[]) {
+        function bind(...values:(number|string|null)[]) {
           return {
             bind,
             async first<T>(column?:string) {

@@ -82,7 +82,10 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
   }
 
   async function update(input: Input) {
-    const reply = await postPurchase("gift-ticket", input);
+    let reply = await postPurchase("gift-ticket", input);
+    if (!reply.ok && reply.body?.error==="INVALID_REQUEST" && input.action==="read" && input.dateRequests) {
+      reply=await postPurchase("gift-ticket",{action:"read",token:input.token});
+    }
     if (!reply.ok) throw new Error("GIFT_UNAVAILABLE");
     return giftTicketResponseSchema.parse(reply.body);
   }
@@ -103,7 +106,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
         }).catch(() => { if (active) setLineTrialAllowed(false); });
       }
 
-      void update({ action: "read", token: token.current }).then(value => {
+      void update({ action: "read", token: token.current,dateRequests:true }).then(value => {
         if (active) { setTicket(value); setGuests(value.purchasedGuests ?? 2); }
       }).catch(() => { if (active) setNotice(unavailable); })
         .finally(() => { if (active) setBusy(false); });
@@ -133,6 +136,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
     const times = Array.from({length:candidateCount},(_, index)=>String(values.get(`time${index}`) ?? ""));
     const preference = dateMode === "available" ? { kind: "slot", slot: selected } : {
       kind: "preferred", days:dates, times, note:String(values.get("note") ?? ""),
+      channel:values.get("channel")==="line" && !proxy ? "line" : "email",
     };
     const contact = experienceBookingContact.safeParse({
       realName: values.get("realName"),
@@ -183,6 +187,11 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
           <a className={purchaseUi.secondary} href={chatUrl} target="_blank" rel="noopener noreferrer">公式LINEを開く</a>
           <p className="text-sm text-haicha">LINEでお店に相談できます。日程はこの予約画面で選べます。</p>
         </div>}
+      {!initialToken && ticket.dateRequestLine === "unlinked" && <div className="mb-6 space-y-2">
+        <p>LINEで案内を受け取るには、ご本人のLINEをつないでください。</p>
+        <button className={purchaseUi.secondary} type="button" disabled={lineBusy} onClick={()=>void connectLine()}>希望日リクエストをLINEにつなぐ</button>
+      </div>}
+      {ticket.dateRequestLine === "linked" && <p>希望日リクエストにLINEをつなぎました。</p>}
       {!initialToken && (ticket.state === "open" || ticket.state === "confirmed") && (process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" || lineTrialAllowed) &&
         <button className={purchaseUi.secondary} type="button" disabled={lineBusy} onClick={() => void connectLine()}>{ticket.state === "confirmed" ? "確定した予約をLINEにつなぐ" : "LINEで確認して予約に進む"}</button>}
       {!initialToken && ticket.state === "confirmed" && token.current && (process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" || lineTrialAllowed) &&
@@ -231,8 +240,9 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
             <button type="button" className={purchaseUi.secondary} aria-pressed={dateMode === "available"}
               onClick={()=>setDateMode("available")}>空いている日から予約する</button>
             <button type="button" className={purchaseUi.secondary} aria-pressed={dateMode === "preferred"}
-              onClick={()=>setDateMode("preferred")}>希望日をリクエストする</button>
+              disabled={!ticket.dateRequests} onClick={()=>setDateMode("preferred")}>希望日をリクエストする</button>
           </div>
+          {!ticket.dateRequests && <p>希望日のリクエストを利用できません。別の日程はお店にご相談ください。</p>}
           {dateMode === "available" && <>
             {ticket.availability === "unknown" && <p>空き枠を取得できませんでした。希望日をリクエストできます。</p>}
             {ticket.availability === "known" && !ticket.slots.length && <p>表示できる空き枠がありません。希望日をリクエストできます。</p>}
@@ -244,7 +254,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
             </label>}
           </>}
           {dateMode === "preferred" && <>
-            <p>希望の開始日時を最大3つ選んでください。お店が確認してメールでご連絡します。</p>
+            <p>希望の開始日時を最大3つ選んでください。お店が確認してご連絡します。</p>
             {Array.from({length:candidateCount},(_, index)=><div className="grid gap-2 sm:grid-cols-2" key={index}>
               <label>第{index+1}希望日<input className={field} type="date" name={`day${index}`} required /></label>
               <label>開始時刻（日本時間）<input className={field} type="time" name={`time${index}`} required /></label>
@@ -255,6 +265,11 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
               {candidateCount > 1 && <button type="button" className={purchaseUi.secondary}
                 onClick={()=>setCandidateCount(count=>count-1)}>最後の候補を外す</button>}
             </div>
+            {!proxy && process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" && <label className="block">連絡手段
+              <select className={field} name="channel">
+                <option value="email">メール</option><option value="line">LINE（申込後に連携）</option>
+              </select>
+            </label>}
             <label className="block">ひとこと（任意）<textarea className={field} name="note" maxLength={500} /></label>
           </>}
           <label className="block">参加人数
