@@ -104,7 +104,7 @@ export default function ExperiencePage() {
                 </ul>
                 <GroupTicketPurchase />
                 <Link
-                  href="/contact"
+                  href="#experience-availability"
                   className="inline-block border border-karekusa/30 text-karekusa hover:bg-karekusa hover:text-white px-8 py-4 text-xs tracking-[0.2em] transition-all duration-500 w-full"
                 >
                   {pricing.groupPlan.ctaLabel}
@@ -117,7 +117,7 @@ export default function ExperiencePage() {
             <p>{experienceCancellationPolicy}</p>
             <p className="mt-2">{experienceReschedulePolicy}</p>
           </div>
-          <div className="mx-auto mt-8 max-w-md text-center"><GiftAvailability /></div>
+          <div id="experience-availability" className="mx-auto mt-8 max-w-md scroll-mt-28 text-center"><GiftAvailability /></div>
 
           <ScrollReveal delay={0.3}>
             <div className="max-w-3xl mx-auto mt-14 space-y-3">

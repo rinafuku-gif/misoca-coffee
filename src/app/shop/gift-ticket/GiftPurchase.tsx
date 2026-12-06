@@ -84,7 +84,6 @@ export function GiftPurchase({ purpose = "gift" }: { purpose?: "self" | "gift" }
     {availability.state === "loading" && <p role="status" className="mb-4 text-sm text-haicha">購入できるか確認しています…</p>}
     {availability.state === "unavailable" && <p role="status" className="mb-4 text-sm text-haicha">販売状況を確認できませんでした。時間をおいて開き直してください。</p>}
     {availability.state === "open" && <>
-      <p className="mb-4 text-sm text-haicha">{purpose==="self" ? "ご購入者のメールで受け取れます。" : "メールのお届け先はお支払い前に選べます。"}</p>
       <button type="button" onClick={() => addToCart(availability.product)} className="mb-4 flex min-h-11 w-full items-center justify-center bg-gold px-5 py-3 text-sm text-sumi hover:bg-gold-dark">
         カートに入れる
       </button>
