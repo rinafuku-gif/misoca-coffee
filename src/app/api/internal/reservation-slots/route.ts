@@ -21,8 +21,10 @@ async function handle(request: Request) {
     if (request.method === "GET") {
       if (url.searchParams.has("bookingSlot")) {
         const id = bookingSlotIdSchema.safeParse(url.searchParams.get("bookingSlot"));
-        if (!id.success || [...url.searchParams.keys()].length !== 1) return reject(400);
-        return respond({ bookings: await listAdminSlotBookings(id.data) });
+        const cancellation = url.searchParams.get("cancellation");
+        const expectedKeys = cancellation === "1" ? 2 : 1;
+        if (!id.success || [...url.searchParams.keys()].length !== expectedKeys) return reject(400);
+        return respond({ bookings: await listAdminSlotBookings(id.data, cancellation === "1") });
       }
       const month = monthSchema.safeParse(url.searchParams.get("month"));
       if (!month.success || [...url.searchParams.keys()].length !== 1) return reject(400);

@@ -43,7 +43,8 @@ function confirmedCalendarContacts(event: calendar_v3.Schema$Event) {
       after.some(line => !/^(?:stripePaymentIntentId:pi_[A-Za-z0-9]+|original(?:Start|End):[0-9T:+.Z-]+)$/.test(line))) return [];
     const token = tokenPattern.exec(matchingTokens[0])![1];
     const ref = directReservationRef(event.id, token);
-    bookings.push({ ref, name, email, guests });
+    const paymentIntent = after.find(line => line.startsWith("stripePaymentIntentId:"))?.split(":")[1];
+    bookings.push({ ref, name, email, guests, paymentIntent });
   }
   const count = new Set(bookings.map(booking => booking.ref)).size;
   if (count !== bookings.length || isGroup && detail !== `${bookings.reduce((sum, b) => sum + b.guests, 0)}/${GROUP_MAX_GUESTS}名`) return [];
@@ -76,8 +77,12 @@ export function directCalendarLineProfile(event: calendar_v3.Schema$Event, ref: 
   } catch { return null; }
 }
 
+export function calendarBookingPayments(event: calendar_v3.Schema$Event) {
+  return new Map(confirmedCalendarContacts(event).map(({ref,paymentIntent}) => [ref,paymentIntent]));
+}
+
 export function calendarBookings(event: calendar_v3.Schema$Event) {
-  const bookings = confirmedCalendarContacts(event).map(({ email, ...person }) => {
+  const bookings = confirmedCalendarContacts(event).map(({ email, paymentIntent: _paymentIntent, ...person }) => {
     const line = directCalendarLineProfile(event,person.ref);
     return { ...person, maskedEmail: Array.from(email)[0] + "…@" + email.split("@")[1],
       ...(line && {lineDisplayName:line.displayName}) };

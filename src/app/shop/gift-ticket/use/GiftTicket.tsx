@@ -1,5 +1,7 @@
 "use client";
 
+import { experienceCancellationPolicy, experienceReschedulePolicy } from "@/features/reservation/cancellation-policy";
+
 import { giftCancellationCopy } from "@/features/shop/gift-cancellation-copy";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
@@ -280,6 +282,10 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
           {pending.current ? "同じ内容で受付を確認する" : "この内容で申し込む"}
         </button>
       </form>}
+      {(ticket.state === "confirmed" || ticket.state === "changing") && <div className="space-y-2 text-sm text-haicha">
+        <p>{experienceCancellationPolicy}（日本時間）</p>
+        <p>{experienceReschedulePolicy}</p>
+      </div>}
       {(ticket.state === "confirmed" || ticket.state === "changing") && Boolean(ticket.changeSlots?.length) && <form onSubmit={changeBooking} className="space-y-3 print:hidden">
         <label className="block">変更先の日時（日本時間）
           <select className={field} value={changeChoice} onChange={event=>setChangeChoice(event.target.value)} required disabled={busy}>

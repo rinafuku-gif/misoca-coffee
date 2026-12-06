@@ -1,3 +1,4 @@
+import { experienceCancellationPolicy } from "@/features/reservation/cancellation-policy";
 import type { Metadata } from "next";
 import { PageHero } from "@/shared/ui/PageHero";
 import { serviceMetadata } from "@/shared/seo/service-metadata";
@@ -35,6 +36,7 @@ export default function TokushohoPage() {
                 ["焙煎体験の提供時期", "ご予約が確定した日時に体験をご提供します。"],
                 ["焙煎・発送の日程がある商品", "焙煎・発送の日程のある商品は、表示した発送予定日または受取準備予定日を基準にお渡しします。"],
                 [receivingLegalNotice.placeTerm, receivingLegalNotice.place],
+                ["焙煎体験の予約取消", experienceCancellationPolicy],
                 ["返品・交換", `${purchaseConditions.customerReturn}${purchaseConditions.defect}${receivingTerms.storePickupDefect}`],
               ].map(([dt, dd]) => (
                 <div key={dt} className="flex border-b border-usuzumi/30 pb-4">

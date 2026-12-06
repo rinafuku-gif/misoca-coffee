@@ -1,3 +1,4 @@
+import { experienceCancellationPolicy, experienceReschedulePolicy } from "@/features/reservation/cancellation-policy";
 import type { Metadata } from "next";
 import { PageHero } from "@/shared/ui/PageHero";
 import { serviceMetadata } from "@/shared/seo/service-metadata";
@@ -24,8 +25,8 @@ export default function TermsPage() {
           <h3>第2条（焙煎体験について）</h3>
           <ul>
             <li>焙煎体験は完全予約制です。</li>
-            <li>キャンセルは前日までにご連絡ください。</li>
-            <li>当日キャンセル・無断キャンセルの場合、キャンセル料が発生する場合があります。</li>
+            <li>{experienceCancellationPolicy}（日本時間）</li>
+            <li>{experienceReschedulePolicy}</li>
             <li>天候や設備の都合により、やむを得ず体験内容を変更・中止する場合があります。</li>
           </ul>
 

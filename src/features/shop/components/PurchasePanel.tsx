@@ -1,5 +1,8 @@
 "use client";
 
+import { experienceCancellationPolicy } from "@/features/reservation/cancellation-policy";
+
+
 import { PurchaseBrandBar, purchaseUi } from "./PurchaseBrand";
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -699,6 +702,7 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
           {currentQuotation?.roastBatch && <p className="bg-tsuchikabe p-3 text-sm">
             焙煎日 {batchDateText(currentQuotation.roastBatch.roastDate)} ／ {quotedMethod === "shipping" ? "発送予定日" : "受取準備予定日"} {batchDateText(currentQuotation.roastBatch.shipDate)}
           </p>}
+          {giftInCart && <p className="text-sm text-haicha">{experienceCancellationPolicy}</p>}
           {giftOnly ? <p className="text-sm text-haicha">電子チケットをメールでお届けします。ご購入日の6か月後の同じ日の終わりまで（日本時間）に予約をお申し込みください。同じ日がない月は月末までです。体験日は期限後でも選べます。</p>
             : <CheckoutTerms method={currentQuotation ? quotedMethod : method} scheduled={Boolean(currentQuotation?.roastBatch)} hasRoastedBeans={cartHasBean} />}
         </div>}

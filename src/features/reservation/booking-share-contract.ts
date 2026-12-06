@@ -9,6 +9,7 @@ export const bookingListSchema = z.object({
     maskedEmail: z.string().max(260),
     lineDisplayName:z.string().min(1).max(120).optional(),
     guests: z.number().int().positive(),
+    cancellationQuote:z.object({rate:z.union([z.literal(0),z.literal(50),z.literal(100)]),refundYen:z.number().int().nonnegative().nullable()}).optional(),
   }).strict()).max(12),
 }).strict();
 export type ShareBooking = z.infer<typeof bookingListSchema>["bookings"][number];

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cancelSlot } from "@/features/reservation/google-calendar";
-import { getStripe } from "@/shared/payments/stripe";
+import { experienceCancellationRate } from "@/features/reservation/cancellation-policy";
 import {
   sendCancellationConfirmation,
   sendCancellationNotification,
@@ -66,20 +66,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, message: "予約をキャンセルしました", refundSucceeded: null });
   }
 
-  // Stripe 返金処理（失敗してもカレンダーはすでに「予約可能」に戻っている）
-  let refundSucceeded = false;
-  if (cancelledInfo.paymentIntentId) {
-    try {
-      const stripe = getStripe();
-      await stripe.refunds.create({
-        payment_intent: cancelledInfo.paymentIntentId,
-      });
-      refundSucceeded = true;
-    } catch (err) {
-      console.error("[cancel] Stripe返金失敗（手動対応が必要）:", err);
-      // 返金失敗でもキャンセル自体は完了扱い。運営に通知メールで伝える
-    }
-  }
+  const feeRate = experienceCancellationRate(cancelledInfo.date, Date.now());
+  const refundRequired = Boolean(cancelledInfo.paymentIntentId) && feeRate < 100;
 
   const mailParams = {
     name: cancelledInfo.name,
@@ -101,11 +89,8 @@ export async function POST(request: NextRequest) {
   try {
     await sendCancellationNotification({
       ...mailParams,
-      // 返金失敗の場合は通知メールに明記する
-      ...(cancelledInfo.paymentIntentId && !refundSucceeded
-        ? {
-            name: `${mailParams.name}（★Stripe返金失敗 PI:${cancelledInfo.paymentIntentId} 手動対応要）`,
-          }
+      ...(refundRequired
+        ? { name: `${mailParams.name}（キャンセル料${feeRate}%・Stripeで手動返金をご確認ください）` }
         : {}),
     });
   } catch (err) {
@@ -127,7 +112,7 @@ export async function POST(request: NextRequest) {
     {
       success: true,
       message: "予約をキャンセルしました",
-      refundSucceeded: cancelledInfo.paymentIntentId ? refundSucceeded : null,
+      refundSucceeded: null,
     },
     { status: 200 }
   );

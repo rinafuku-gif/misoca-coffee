@@ -1,5 +1,7 @@
 "use client";
 
+import { experienceCancellationPolicy } from "@/features/reservation/cancellation-policy";
+
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Calendar } from "./Calendar";
@@ -568,6 +570,7 @@ export function ReservationFlow({ hidePrivate = false }: {hidePrivate?:boolean} 
                   <h3 className="font-serif text-xl text-konsumi tracking-wider font-light mb-5">
                     ご予約が確定しました
                   </h3>
+                  <p className="mt-2 text-sm text-haicha">{experienceCancellationPolicy}</p>
                   <div className="bg-tsuchikabe rounded-sm px-5 py-5 mb-6 text-left">
                     <p className="text-xs text-haicha/70 tracking-wide mb-2">
                       ご予約内容

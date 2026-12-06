@@ -1,5 +1,8 @@
 "use client";
 
+import { experienceCancellationPolicy } from "@/features/reservation/cancellation-policy";
+
+
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { lineAccount } from "@/shared/ui/social-accounts";
@@ -54,6 +57,7 @@ export function CancelPageContent({ eventId, token }: { eventId: string; token: 
             予約キャンセル
           </h1>
           <div className="w-10 h-px bg-gold/50 mx-auto mt-5" />
+          <p className="mt-4 text-sm text-haicha">{experienceCancellationPolicy}（日本時間）</p>
         </div>
 
         {/* コンテンツカード */}

@@ -1,3 +1,4 @@
+import { experienceCancellationPolicy, experienceReschedulePolicy } from "@/features/reservation/cancellation-policy";
 import { purchaserGiftHandoffEnabled } from "@/features/shop/gift-delivery";
 import type { Metadata } from "next";
 import { serviceMetadata } from "@/shared/seo/service-metadata";
@@ -112,6 +113,10 @@ export default function ExperiencePage() {
             </ScrollReveal>
           </div>
 
+          <div className="mx-auto mt-8 max-w-2xl text-center text-sm text-haicha">
+            <p>{experienceCancellationPolicy}</p>
+            <p className="mt-2">{experienceReschedulePolicy}</p>
+          </div>
           <div className="mx-auto mt-8 max-w-md text-center"><GiftAvailability /></div>
 
           <ScrollReveal delay={0.3}>

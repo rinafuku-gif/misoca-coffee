@@ -15,8 +15,8 @@ describe("コーヒーケータリングの予約は7日前まで（2026-11-28 �
     const section = faq.categories.find(category => category.title === "ケータリングについて");
     expect(section?.items.find(item => item.q === question)?.a).toBe(answer);
   });
-  it("ケータリングの文に「3日前」は残っていない。焙煎体験の期限（利用規約のキャンセルは前日まで）は変えない", () => {
+  it("ケータリングの文に「3日前」は残っていない。焙煎体験には独立したキャンセル規定を表示する", () => {
     for (const path of ["content/pages/catering.json", "content/pages/faq.json"]) expect(readFileSync(path, "utf8"), path).not.toContain("3日前");
-    expect(readFileSync("src/app/terms/page.tsx", "utf8")).toContain("<li>キャンセルは前日までにご連絡ください。</li>");
+    expect(readFileSync("src/app/terms/page.tsx", "utf8")).toContain("<li>{experienceCancellationPolicy}（日本時間）</li>");
   });
 });

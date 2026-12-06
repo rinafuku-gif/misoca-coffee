@@ -1,7 +1,9 @@
 import { sharedTimeClient } from "./shared-time-client";
 import { createHash } from "node:crypto";
 import type { calendar_v3 } from "googleapis";
-import { calendarBookings } from "./calendar-bookings";
+import { calendarBookingPayments, calendarBookings } from "./calendar-bookings";
+import { getStripe } from "@/shared/payments/stripe";
+import { experienceCancellationRate, experienceRefund } from "./cancellation-policy";
 import { getCalendarClient, getCalendarId } from "./calendar-client";
 import {
   bookingState, calendarMonthBounds, calendarTitles, checkoutStopTime,
@@ -136,11 +138,33 @@ export async function stopAdminSlot(id: string, version: string, now = Date.now(
 }
 
 /** Read only the selected slot on the existing private calendar. */
-export async function listAdminSlotBookings(id: string) {
+export async function listAdminSlotBookings(id: string, includeCancellation = false) {
   try {
     const { data: event } = await getCalendarClient().events.get({ calendarId: getCalendarId(), eventId: id });
     if (event.id !== id) throw new SlotManagementError(404);
-    return calendarBookings(event);
+    const bookings = calendarBookings(event);
+    if (!includeCancellation) return bookings;
+    const start = event.start?.dateTime;
+    const type = bookingState(event).type;
+    if (!start || (type !== "プライベート焙煎体験" && type !== "グループ焙煎体験")) return bookings;
+    const day = toDateString(start);
+    const at = Date.now();
+    const rate = experienceCancellationRate(day, at);
+    const payments = calendarBookingPayments(event);
+    return Promise.all(bookings.map(async booking => {
+      const intent = payments.get(booking.ref);
+      let refundYen: number | null = rate === 100 ? 0 : null;
+      if (refundYen === null && intent) {
+        try {
+          const payment = await getStripe().paymentIntents.retrieve(intent, {expand:["latest_charge"]});
+          const charge = payment.latest_charge;
+          if (payment.currency === "jpy" && payment.status === "succeeded" && charge && typeof charge !== "string") {
+            refundYen = Math.max(0, experienceRefund(day, at, payment.amount_received).refundYen - charge.amount_refunded);
+          }
+        } catch { /* Keep the reservation available while the payment amount is unconfirmed. */ }
+      }
+      return {...booking,cancellationQuote:{rate,refundYen}};
+    }));
   } catch (error) {
     if (responseStatus(error) === 404 || responseStatus(error) === 410) throw new SlotManagementError(404);
     throw error;

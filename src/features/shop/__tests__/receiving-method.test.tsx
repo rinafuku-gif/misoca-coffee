@@ -447,7 +447,7 @@ describe("利用規約 第3条と特定商取引法の表記", () => {
     ]);
     expect(article3.slice(0, 3)).toEqual([purchaseConditions.shipping, purchaseConditions.customerReturn, purchaseConditions.defect]);
   });
-  it("受け取り・ギフト券・Tシャツ・現行ドメインの追記以外は規約の既存表示を維持する", () => {
+  it("受け取り・ギフト券・Tシャツ・キャンセル規定・現行ドメインの変更箇所以外は規約の既存表示を維持する", () => {
     const added = [...Object.values(receivingTerms), scheduledTerms].map(sentence => `<li>${sentence}</li>`).join("");
     const intro = "<p>コーヒーの発送・お受け取りと、商品の返品条件は以下のとおりです。</p>";
     const otherProducts = /<h4>Tシャツ<\/h4><p>[^<]+<\/p><h4>焙煎体験ギフトチケット<\/h4><p>[^<]+<\/p>/;
@@ -457,7 +457,10 @@ describe("利用規約 第3条と特定商取引法の表記", () => {
     expect(terms).toMatch(otherProducts);
     expect(terms).toContain("ご購入日の6か月後の同じ日の終わりまで（日本時間）");
     expect(terms).toContain("体験日は期限後でも選べます");
-    const unchanged = terms.replace(added, "").replace(intro, "").replace(otherProducts, "").replace("misocacoffee.com", "misoca-coffee.vercel.app");
+    const newPolicy = "<li>ご予約日の2日前まで：無料／前日：料金の50%／当日・無断キャンセル：料金の100%（日本時間）</li><li>日程の変更は、ご予約日の2日前までなら1回無料です。前日以降はキャンセルと同じ扱いになります。</li>";
+    expect(terms).toContain(newPolicy);
+    const legacyPolicy = "<li>キャンセルは前日までにご連絡ください。</li><li>当日キャンセル・無断キャンセルの場合、キャンセル料が発生する場合があります。</li>";
+    const unchanged = terms.replace(newPolicy, legacyPolicy).replace(added, "").replace(intro, "").replace(otherProducts, "").replace("misocacoffee.com", "misoca-coffee.vercel.app");
     // layer3 の利用規約表示の SHA-256（logs/layer4-baseline-render.json）。
     expect(sha256(unchanged)).toBe("189eb07e8f7a960b71581d44f6e64d1bf781ea613b3718d03a56bb7b84a3995e");
   });

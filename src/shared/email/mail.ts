@@ -1,3 +1,4 @@
+import { experienceCancellationPolicy, experienceReschedulePolicy } from "@/features/reservation/cancellation-policy";
 import nodemailer from "nodemailer";
 import { siteOrigin } from "../site-origin";
 
@@ -333,9 +334,9 @@ LINE: https://lin.ee/ihDBxM8
 
 ━━━━━━━━━━━━━━━━━━━━━━━━
 
-日程の変更をご希望の場合は、下記のリンクより
-一度ご予約をキャンセルいただいた上で、
-改めてご予約くださいますようお願いいたします。
+${experienceCancellationPolicy}（日本時間）
+${experienceReschedulePolicy}
+日程の変更をご希望の場合は、公式 LINE かメールでご相談ください。
 
 ご予約のキャンセルはこちらから承ります:
 ${cancelUrl}

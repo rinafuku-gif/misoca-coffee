@@ -1,5 +1,7 @@
 "use client";
 
+import { experienceCancellationPolicy } from "@/features/reservation/cancellation-policy";
+
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -258,6 +260,7 @@ export function ReservationCompleteClient(props: Props) {
             ご不明な点はLINEまたはInstagram DMでお気軽にお問い合わせください。
           </p>
 
+          <p className="mb-4 text-sm text-haicha">{experienceCancellationPolicy}</p>
           <div className="bg-white border border-usuzumi/30 rounded-sm px-4 py-3 mb-8 text-left">
             <p className="text-[10px] text-haicha/60 tracking-wide mb-1">
               キャンセルトークン（スクリーンショットで保存してください）
