@@ -35,6 +35,7 @@ export const giftTicketResponseSchema = z.object({
   availability: z.enum(["known", "unknown"]),
   slots: z.array(giftSlotSchema).max(30),
   dateRequests: z.literal(true).optional(),
+  experience: z.literal("group").optional(),
   dateOffer: giftDateOfferSchema.optional(),
   dateRequestDeclined: z.literal(true).optional(),
   dateRequestLine: z.enum(["unlinked","linked"]).optional(),

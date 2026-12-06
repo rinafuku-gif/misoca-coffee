@@ -18,6 +18,7 @@ import { catalogProductSchema, catalogSchema, postPurchase as post, roastingGift
 import { lineShopSource } from "../line-shop-source";
 import { addCatalogItemToCart, cartAddNotice } from "../purchase-session";
 import { readMoreCatalogPages } from "../purchase-catalog";
+import { isGroupTicketLine } from "../roasting-group-ticket";
 import { isRoastingTicketGuests, isRoastingTicketLine, roastingTicketParty, roastingTicketSku } from "../roasting-ticket-tier";
 import { cartSubtotal, drawerLines, quantityAfterAdd } from "../bean-cart";
 import { reportPublicCheckout, reportPublicCommerce } from "@/features/discovery/commerce-events";
@@ -174,7 +175,7 @@ export function PurchasePanel({ shopRoot = false, giftCards = false }: { shopRoo
   const giftInCart = currentQuotation?.items.some(item => item.kind === "gift") ?? false;
   const needsGiftCheckout = shopRoot && giftInCart;
   const giftOnly = giftInCart && currentQuotation?.items.every(item => item.kind === "gift") === true;
-  const giftAvailable = !giftInCart || currentQuotation?.items.every(item => item.kind !== "gift" || Boolean(catalog?.roastingGiftSku && isRoastingTicketLine(catalog.roastingGiftSku,{...item,price:item.unitPrice})));
+  const giftAvailable = !giftInCart || currentQuotation?.items.every(item => item.kind !== "gift" || isGroupTicketLine({...item,price:item.unitPrice}) || Boolean(catalog?.roastingGiftSku && isRoastingTicketLine(catalog.roastingGiftSku,{...item,price:item.unitPrice})));
   const giftSku = catalog?.roastingGiftSku;
   const partyChoices = giftSku && catalog ? catalog.items.filter(item => item.maxQuantity > 0
     && isRoastingTicketLine(giftSku,{...item,price:item.unitPrice}))

@@ -6,6 +6,7 @@ import Image from "next/image";
 import { PageHero } from "@/shared/ui/PageHero";
 import { ScrollReveal } from "@/shared/ui/ScrollReveal";
 import { ExperienceClientSections } from "./ExperienceClientSections";
+import { GroupTicketPurchase } from "./GroupTicketPurchase";
 import { GiftPurchase } from "../shop/gift-ticket/GiftPurchase";
 import { GiftAvailability } from "../shop/gift-ticket/GiftAvailability";
 import { RoastDiagnosis } from "./RoastDiagnosis";
@@ -100,6 +101,7 @@ export default function ExperiencePage() {
                     </li>
                   ))}
                 </ul>
+                <GroupTicketPurchase />
                 <Link
                   href="/contact"
                   className="inline-block border border-karekusa/30 text-karekusa hover:bg-karekusa hover:text-white px-8 py-4 text-xs tracking-[0.2em] transition-all duration-500 w-full"

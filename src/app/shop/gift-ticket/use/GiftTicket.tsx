@@ -197,7 +197,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
       {!initialToken && ticket.state === "confirmed" && token.current && (process.env.NEXT_PUBLIC_MISOCA_GIFT_LINE_MODE === "isolated-v1" || lineTrialAllowed) &&
         <a className={purchaseUi.secondary} href={"https://liff.line.me/2013008894-eY4RKeNu#ticket="+token.current}>引換済みの予約をLINEで確認する</a>}
       <button type="button" className={`${purchaseUi.secondary} mb-6 print:hidden`} onClick={() => window.print()}>チケットを印刷する</button>
-      {ticket.canGift && <details className="mb-6 space-y-3 print:hidden">
+      {ticket.canGift && ticket.experience!=="group" && <details className="mb-6 space-y-3 print:hidden">
         <summary className="cursor-pointer font-medium">ギフトとして贈る</summary>
         <form className="space-y-3" onSubmit={issueGift}>
           <label className="block">贈り主のお名前<input name="sender" required maxLength={40} className={field} /></label>
@@ -220,7 +220,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
       {ticket.state === "open" && <form className="space-y-4 print:hidden" onSubmit={request}>
         <h2 className="font-serif text-lg text-konsumi">日程を申し込む</h2>
         <fieldset disabled={busy || pending.current !== null} className="space-y-3">
-          {ticket.canGift && <label className="block">代理で予約する場合の連絡先
+          {ticket.canGift && ticket.experience!=="group" && <label className="block">代理で予約する場合の連絡先
             <select className={field} value={proxy} onChange={event => {
               const value = event.currentTarget.value;
               setProxy(value === "purchaser" || value === "attendee" ? value : "");

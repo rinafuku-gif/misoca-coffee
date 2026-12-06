@@ -4,6 +4,7 @@ import type { calendar_v3 } from "googleapis";
 import { z } from "zod";
 import { bookingState, calendarMonthBounds, classifyEventType, slotTypeProperties, toDateString, toTimeString } from "./calendar-slot-state";
 import { giftSlotSchema } from "../shop/gift-ticket-contract";
+import { GROUP_MAX_GUESTS } from "./group-reservation-constants";
 import { giftCalendarInput } from "./gift-calendar-contract";
 
 type Event = calendar_v3.Schema$Event;
@@ -13,7 +14,9 @@ export interface GiftCalendarEvents {
   list(from: string, to: string): Promise<Event[]>;
   patch(id: string, etag: string, patch: Event): Promise<void>;
 }
-const type = "プライベート焙煎体験";
+const privateType = "プライベート焙煎体験";
+const groupType = "グループ焙煎体験";
+type TicketExperience = typeof privateType | typeof groupType;
 export const giftCalendarTrial = {
   id: "misoca-gift-calendar-trial-20261228",
   ordinaryId: "misoca-gift-ordinary-trial-20261228",
@@ -26,7 +29,7 @@ export const giftCalendarTrial = {
 export function isGiftCalendarTrialSlot(slot: Slot) {
   return slot.day === giftCalendarTrial.day && giftCalendarTrial.starts.some(start => start === slot.start);
 }
-const booked = "予約済み｜焙煎体験ギフト券";
+const bookedTitle = (type:TicketExperience) => type === groupType ? "満席｜グループ焙煎体験チケット" : "予約済み｜焙煎体験ギフト券";
 const markerKey = "misocaRoastGiftBooking";
 const priorTitle = "misocaRoastGiftPriorTitle";
 const priorType = "misocaRoastGiftPriorType";
@@ -38,10 +41,10 @@ const asSlot = (event: Event) => event.start?.dateTime && giftSlotSchema.safePar
   day: toDateString(event.start.dateTime), start: toTimeString(event.start.dateTime),
 });
 const same = (a: Slot, b: Slot) => a.day === b.day && a.start === b.start;
-const open = (event: Event) => Boolean(event.id && event.etag && !marked(event) && !event.recurringEventId
+const open = (event: Event,type:TicketExperience) => Boolean(event.id && event.etag && !marked(event) && !event.recurringEventId
   && bookingState(event).state === "open" && classifyEventType(event) === type);
-const matches = (event: Event, booking: Booking) => own(event, booking.bookingId)
-  && event.summary === booked && !event.recurringEventId && !event.attendees?.length && event.extendedProperties?.private?.[guestKey] === String(booking.guests);
+const matches = (event: Event, booking: Booking,type:TicketExperience) => own(event, booking.bookingId)
+  && event.summary === bookedTitle(type) && !event.recurringEventId && !event.attendees?.length && event.extendedProperties?.private?.[guestKey] === String(booking.guests);
 
 async function availableSlots(list: GiftCalendarEvents["list"], at: number, isAvailable: (event: Event) => boolean, competes: (event: Event) => boolean) {
   const local = new Date(at + 9 * 60 * 60 * 1000);
@@ -64,21 +67,26 @@ async function availableSlots(list: GiftCalendarEvents["list"], at: number, isAv
 
 const regularEvent = (event: Event) => !event.extendedProperties?.private?.[giftCalendarTrial.property];
 
-export function listGiftAvailableSlots(list: GiftCalendarEvents["list"], at = Date.now()) {
-  return availableSlots(list, at, event => regularEvent(event) && open(event),
+export function listGiftAvailableSlots(list: GiftCalendarEvents["list"], at = Date.now(),type:TicketExperience=privateType) {
+  return availableSlots(list, at, event => regularEvent(event) && open(event,type),
     event => regularEvent(event) && classifyEventType(event) === type);
 }
 
-export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, trial = false) {
+export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, trial = false, experience?:"group") {
+  if (trial && experience) throw Error("GIFT_CALENDAR_TRIAL_SCOPE_INVALID");
+  const type=experience==="group" ? groupType : privateType;
   const shared = () => trial ? null : sharedTimeClient();
+  const claimSlot=(slot:NonNullable<ReturnType<typeof sharedTimeSlot>>) =>
+    experience==="group" ? {...slot,eventId:"prepaid-"+slot.eventId} : slot;
   async function settleShared(event: Event, input: Booking, action: "confirmed" | "released") {
     const client = shared();
     if (!client) return;
     const slot = sharedTimeSlot(event);
     if (!slot) throw Error("SHARED_TIME_INVALID_SLOT");
-    const current = await client.action("read", slot, input.bookingId);
+    const claim=claimSlot(slot);
+    const current = await client.action("read",claim,input.bookingId);
     // A booking created before rollout has no D1 claim.
-    if (current !== null && await client.action(action, slot, input.bookingId) !== action) {
+    if (current !== null && await client.action(action,claim,input.bookingId) !== action) {
       throw Error("SHARED_TIME_UNCONFIRMED");
     }
     const from = new Date(Date.parse(slot.day + "T00:00:00+09:00") + slot.start * 60_000).toISOString();
@@ -89,14 +97,14 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
     && event.extendedProperties?.private?.[giftCalendarTrial.property] === giftCalendarTrial.id
     && !event.recurringEventId && !event.attendees?.length;
   const permittedEvent = (event: Event) => trial ? matchesTrial(event) : regularEvent(event);
-  const isOpen = (event: Event) => trial ? Boolean(event.id && event.etag && matchesTrial(event) && !marked(event)) : open(event);
+  const isOpen = (event: Event) => trial ? Boolean(event.id && event.etag && matchesTrial(event) && !marked(event)) : open(event,type);
   const isBooked = (event: Event, input: Booking) => trial
     ? matchesTrial(event) && own(event, input.bookingId) && event.extendedProperties?.private?.[guestKey] === String(input.guests)
-    : matches(event, input);
-  const allowed = (input: Booking) => !trial || (
+    : matches(event,input,type);
+  const allowed = (input: Booking) => input.experience === experience && (type!==groupType || input.guests<=GROUP_MAX_GUESTS) && (!trial || (
     (input.bookingId === giftCalendarTrial.id || input.bookingId === giftCalendarTrial.ordinaryId) && input.guests === 2 && isGiftCalendarTrialSlot(input.slot)
     && (!input.previous || isGiftCalendarTrialSlot(input.previous))
-  );
+  ));
   async function at(slot: Slot) {
     const [year, month] = slot.day.split("-").map(Number);
     const bounds = calendarMonthBounds(year, month);
@@ -146,7 +154,7 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
           const slot = asSlot(event);
           return Boolean(slot && slot.success && isGiftCalendarTrialSlot(slot.data) && isOpen(event));
         }, () => true)
-        : listGiftAvailableSlots(events.list, now());
+        : listGiftAvailableSlots(events.list, now(),type);
     },
     observe,
     release,
@@ -195,12 +203,13 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
         if (moving && (!old?.id || !old.etag || !isBooked(old, input) || !old.extendedProperties?.private?.[priorTitle])) return "unknown";
         if (!next || !isOpen(next)) return next && isBooked(next, input) ? observe(input) : "unavailable";
         const client = shared();
+        if (experience==="group" && !client) return "unavailable";
         if (client) {
           const slot = sharedTimeSlot(next);
           if (!slot) return "unavailable";
           const overlaps = await events.list(next.start!.dateTime!, next.end!.dateTime!);
           if (hasOverlappingCalendarBooking(overlaps.filter(event => event.id !== old?.id), slot)) return "unavailable";
-          const state = await client.action("acquire", slot, input.bookingId);
+          const state = await client.action("acquire",claimSlot(slot),input.bookingId);
           if (state === "occupied" || state === "released") return "unavailable";
           if (state !== "held") return "unknown";
         }
@@ -208,7 +217,7 @@ export function createGiftCalendar(events: GiftCalendarEvents, now = Date.now, t
         const typeKey = Object.keys(slotProperties)[0];
         try {
           await events.patch(next.id!, next.etag!, {
-            summary: trial ? giftCalendarTrial.title : booked,
+            summary: trial ? giftCalendarTrial.title : bookedTitle(type),
             extendedProperties: { private: {
               ...slotProperties, [markerKey]: input.bookingId, [guestKey]: String(input.guests), [priorTitle]: next.summary!,
               [priorType]: next.extendedProperties?.private?.[typeKey] ?? "",

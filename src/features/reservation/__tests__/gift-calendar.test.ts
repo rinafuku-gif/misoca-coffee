@@ -1,6 +1,7 @@
 import type { calendar_v3 } from "googleapis";
 import { describe, expect, it, vi } from "vitest";
 import { createGiftCalendar, giftCalendarTrial, listGiftAvailableSlots } from "../gift-calendar";
+import * as sharedTime from "../shared-time-client";
 import { bookingState } from "../calendar-slot-state";
 
 const first = { day: "2027-03-05", start: "10:00" };
@@ -58,6 +59,35 @@ describe("焙煎体験ギフト券のカレンダー", () => {
     expect(await calendar.available()).toEqual([second]);
     expect(await calendar.confirm({ ...booking, bookingId: "misoca-gift-other" })).toBe("unavailable");
     expect(patch).toHaveBeenCalledTimes(1);
+  });
+
+  it("グループ先払い券は空のグループ枠だけを排他的に確保し、ペア枠と既存予約を残す", async () => {
+    const {events,patch}=fixture();
+    events.push(
+      {...openSlot("open-group",first.day),summary:"予約可能｜グループ"},
+      {...openSlot("existing-group",second.day),summary:"予約中｜2/6名",description:"【予約1】架空利用者 様（2名）"},
+    );
+    const state=new Map<string,string>();
+    const action=vi.fn(async (command:string,slot:{eventId:string},id:string)=>{
+      const key=slot.eventId+":"+id;
+      if (command==="read") return state.get(key) ?? null;
+      const next=command==="acquire" ? "held" : command;
+      state.set(key,next);
+      return next;
+    });
+    const mocked=vi.spyOn(sharedTime,"sharedTimeClient").mockReturnValue({action,blocked:async()=>false} as never);
+    try {
+      const group=createGiftCalendar({list:async()=>structuredClone(events),patch},()=>date,false,"group");
+      expect(await group.available()).toEqual([first]);
+      expect(await group.confirm({...booking,experience:"group",slot:second})).toBe("unavailable");
+      expect(await group.confirm({...booking,experience:"group"})).toBe("confirmed");
+      expect(action).toHaveBeenCalledWith("acquire",expect.objectContaining({eventId:"prepaid-open-group",kind:"group"}),booking.bookingId);
+      expect(events.find(event=>event.id==="open-group")?.summary).toBe("満席｜グループ焙煎体験チケット");
+      expect(events[0].summary).toBe("予約可能｜ペア・プライベート");
+      expect(events.find(event=>event.id==="existing-group")?.summary).toBe("予約中｜2/6名");
+      expect(await group.cancel({...booking,action:"cancel",experience:"group"})).toBe("canceled");
+      expect(await group.available()).toEqual([first]);
+    } finally {mocked.mockRestore();}
   });
 
   it("試験専用の2枠だけを確保・変更・取消し、通常経路と架空券以外を遮断する", async () => {

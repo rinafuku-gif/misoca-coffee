@@ -173,6 +173,8 @@ export async function POST(request: Request) {
         : verified.every((rows,index)=>rows.every(event=>event.id!==targets[index].id));
       return agreed ? json({changed}) : json({error:"TRIAL_CALENDAR_UNCONFIRMED"},503);
     }
+    const experience = "experience" in command ? command.experience : undefined;
+    if (trial && experience) return json({error:"GIFT_CALENDAR_DENIED"},403);
     const port = createGiftCalendar({
       async list(timeMin, timeMax) {
         const result = await calendar.events.list({ calendarId, timeMin, timeMax, singleEvents: true, maxResults: 250, orderBy: "startTime" }, timeout);
@@ -187,7 +189,7 @@ export async function POST(request: Request) {
           throw error;
         }
       },
-    }, Date.now, trial);
+    }, Date.now, trial, experience);
     if (command.action === "confirm-ordinary-trial") {
       // Mock payment only: reuse the Calendar write boundary without reaching Stripe,
       // the customer confirmation, the store email, or the LINE reporting hooks.
