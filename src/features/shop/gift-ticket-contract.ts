@@ -24,7 +24,7 @@ export const giftRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("read"), token: giftTokenSchema, dateRequests: z.literal(true).optional() }).strict(),
   z.object({ action: z.literal("accept-offer"), token:giftTokenSchema, offerId:z.uuid() }).strict(),
   z.object({ action: z.literal("change"), token: giftTokenSchema, slot: giftSlotSchema }).strict(),
-  z.object({ action: z.literal("request"), token: giftTokenSchema, requestId: z.uuid(), guests: z.number().int().min(1).max(9), preference: giftPreferenceSchema, contact: experienceBookingContact, proxy: z.enum(["purchaser", "attendee"]).optional() }).strict(),
+  z.object({ action: z.literal("request"), token: giftTokenSchema, requestId: z.uuid(), guests: z.number().int().min(1).max(9), preference: giftPreferenceSchema, contact: experienceBookingContact, proxy: z.enum(["purchaser", "attendee"]).optional(), newsletterConsent: z.literal("v1").optional() }).strict(),
 ]).refine(input => input.action !== "request" || input.preference.kind !== "preferred" ||
   !input.preference.times || input.preference.days.length === 3, "Select three different dates");
 export const giftTicketResponseSchema = z.object({

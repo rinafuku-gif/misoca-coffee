@@ -141,9 +141,27 @@ export async function POST(request: NextRequest) {
 
   function reportConfirmation(reference: string) {
     if (experienceType === "出張焙煎体験") return;
+    const bookingRef=directReservationRef(eventId,reference);
+    if (typeof body.stripeCheckoutSessionId === "string") {
+      after(async () => {
+        try {
+          const verified = await (verification ??= verifyPayment());
+          if (verified?.metadata.newsletterConsent !== "v1") return;
+          const backend = process.env.MISOCA_PURCHASE_BACKEND_ORIGIN;
+          const key = process.env.MISOCA_PURCHASE_SERVER_KEY;
+          if (!backend || !key) return;
+          const target = new URL("/api/internal/customer-reservation-consent",backend);
+          if (target.protocol !== "https:" || target.origin !== backend) return;
+          const response = await fetch(target,{method:"POST",redirect:"error",cache:"no-store",
+            headers:{authorization:"Bearer "+key,"content-type":"application/json"},
+            body:JSON.stringify({reference:bookingRef,email,at:verified.payment.created*1000}),
+            signal:AbortSignal.timeout(5000)});
+          if (!response.ok) console.warn("[reservation] お知らせの同意を保存できませんでした。");
+        } catch { console.warn("[reservation] お知らせの同意を保存できませんでした。"); }
+      });
+    }
     const context=analyticsBrowserContext(request.headers.get("cookie") ?? "",analyticsMeasurementId());
     if (!context) return;
-    const bookingRef=directReservationRef(eventId,reference);
     after(()=>reportConfirmedAnalytics({...context, name:"booking_complete", reference:bookingRef,
       channel:isGroupExperience ? "group" : "direct",
     }).then(()=>undefined));

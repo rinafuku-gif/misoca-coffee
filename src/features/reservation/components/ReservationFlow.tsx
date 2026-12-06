@@ -68,6 +68,7 @@ export function ReservationFlow({ hidePrivate = false }: {hidePrivate?:boolean} 
   const [formValues, setFormValues] = useState<FormValues | null>(null);
   const [transportFeeResult, setTransportFeeResult] = useState<TransportFeeResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [newsletter,setNewsletter] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [cancellationToken, setCancellationToken] = useState<string | null>(null);
 
@@ -125,6 +126,7 @@ export function ReservationFlow({ hidePrivate = false }: {hidePrivate?:boolean} 
       favoriteCoffee: formValues.favoriteCoffee,
       numberOfGuests: Number(formValues.numberOfGuests),
       coffeeDrinkingFrequency: formValues.coffeeDrinkingFrequency,
+      newsletter,
       ...(source ? { lineCampaign: source } : {}),
     };
 
@@ -471,6 +473,11 @@ export function ReservationFlow({ hidePrivate = false }: {hidePrivate?:boolean} 
                     );
                   })}
                 </div>
+
+                <label className="flex items-start gap-3">
+                  <input type="checkbox" checked={newsletter} onChange={event=>setNewsletter(event.currentTarget.checked)} />
+                  三十日珈琲からのお知らせをメールで受け取る（任意）
+                </label>
 
                 {/* エラー */}
                 {submitError && (

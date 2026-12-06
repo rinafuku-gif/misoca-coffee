@@ -51,12 +51,16 @@ function confirmedCalendarContacts(event: calendar_v3.Schema$Event) {
   return bookings;
 }
 
-export function isCurrentPreparationReservation(event: calendar_v3.Schema$Event, ref: string, startsAt: number) {
+export function currentPreparationContact(event: calendar_v3.Schema$Event, ref: string, startsAt: number) {
   const { type } = bookingState(event);
-  return (type === "プライベート焙煎体験" || type === "グループ焙煎体験")
-    && Date.parse(event.start?.dateTime ?? "") === startsAt
-    && !event.extendedProperties?.private?.misocaRoastGiftBooking
-    && confirmedCalendarContacts(event).some(booking => booking.ref === ref);
+  if ((type !== "プライベート焙煎体験" && type !== "グループ焙煎体験")
+      || Date.parse(event.start?.dateTime ?? "") !== startsAt
+      || event.extendedProperties?.private?.misocaRoastGiftBooking) return undefined;
+  return confirmedCalendarContacts(event).find(booking => booking.ref === ref);
+}
+
+export function isCurrentPreparationReservation(event: calendar_v3.Schema$Event, ref: string, startsAt: number) {
+  return currentPreparationContact(event, ref, startsAt) !== undefined;
 }
 
 export function directReservationRef(eventId: string, cancellationToken: string) {

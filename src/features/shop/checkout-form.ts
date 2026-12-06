@@ -114,6 +114,7 @@ export const checkoutFormWireSchema = z.object({
   sender: z.enum(["buyer", "shop"]).optional(),
   remarks: z.string().max(LIMITS.remarks).refine(value => value === cleanRemarks(value)),
   newsletter: z.boolean(),
+  newsletterConsent: z.literal("v1").optional(),
   gift: giftDeliverySchema.optional(),
   giftCard: z.string().min(1).max(300).refine(value => value === cleanRemarks(value)).optional(),
 }).strict().refine(form => (form.delivery !== null && !form.delivery.sameAsBuyer) === (form.sender !== undefined));
@@ -130,6 +131,7 @@ export function checkoutFormWire(form: CheckoutFormDraft, method: DeliveryMethod
     ...(delivery && !delivery.sameAsBuyer ? { sender: form.sender } : {}),
     remarks: cleanRemarks(form.remarks),
     newsletter: form.newsletter,
+    ...(form.newsletter ? { newsletterConsent: "v1" } : {}),
     ...(gift ? { gift } : {}),
     ...(!giftOnly && method === "shipping" && cleanRemarks(form.giftCard ?? "") ? {giftCard:cleanRemarks(form.giftCard ?? "")} : {}),
   });

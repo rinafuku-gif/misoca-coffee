@@ -61,8 +61,8 @@ describe("サーバーへ渡す form（CHECKOUT-FORM-WIRE.md §1–2 のとお�
     const wire = checkoutFormWire({ ...filled, buyerName: " 架空 花子 ", buyerEmail: " buyer@example.invalid ", newsletter: true, remarks: " 午前中\r\n希望\t " }, "shipping");
     expect(wire).toEqual({ buyer: { name: "架空 花子", email: "buyer@example.invalid", phone: "090-1234-5678" },
       delivery: { sameAsBuyer: true, postalCode: "4090113", prefecture: "山梨県", city: "上野原市", line1: "新田1-2", line2: "" },
-      remarks: "午前中\n希望", newsletter: true });
-    expect(JSON.stringify(Object.keys(wire))).toBe('["buyer","delivery","remarks","newsletter"]');
+      remarks: "午前中\n希望", newsletter: true, newsletterConsent: "v1" });
+    expect(JSON.stringify(Object.keys(wire))).toBe('["buyer","delivery","remarks","newsletter","newsletterConsent"]');
   });
   it("別の人へ: delivery に名前・電話、sender は必須（buyer／shop）", () => {
     const gift = checkoutFormWire({ ...filled, sameAsBuyer: false, recipientName: "架空 太郎", recipientPhone: "03-0000-0000", sender: "shop" }, "shipping");

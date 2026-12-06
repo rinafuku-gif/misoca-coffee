@@ -308,6 +308,7 @@ export async function POST(request: NextRequest) {
       coffeeDrinkingFrequency: sanitizeString(body["coffeeDrinkingFrequency"]),
       cancellationToken,
     };
+    if (body["newsletter"] === true) metadata.newsletterConsent = "v1";
     const lineCampaign = reservationLineCampaign(body["lineCampaign"]);
     if (lineCampaign) metadata.lineCampaign = lineCampaign;
 

@@ -172,7 +172,7 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
     }
     const draft = pending.current
       ? giftRequestSchema.safeParse(pending.current)
-      : giftRequestSchema.safeParse({ action: "request", token: token.current, requestId: crypto.randomUUID(), guests, preference, contact: contact.data, ...(proxy ? { proxy } : {}) });
+      : giftRequestSchema.safeParse({ action: "request", token: token.current, requestId: crypto.randomUUID(), guests, preference, contact: contact.data, ...(proxy ? { proxy } : {}), ...(!proxy && values.get("newsletter") === "yes" ? {newsletterConsent:"v1"} : {}) });
     if (!draft.success || draft.data.action !== "request") {
       setNotice("空いている日時を1つ選ぶか、異なる3日とそれぞれの開始時刻を入力してください。");
       return;
@@ -300,6 +300,10 @@ export function GiftTicket({ initialToken }: { initialToken?: string } = {}) {
               "1枚で2名まで。3名以上をご希望の場合はお店にお問い合わせください。"}
           </p>
         </fieldset>
+        {!proxy && <label className="flex items-start gap-3">
+          <input type="checkbox" name="newsletter" value="yes" />
+          三十日珈琲からのお知らせをメールで受け取る（任意）
+        </label>}
         <button className={purchaseUi.primary} disabled={busy || (!pending.current && dateMode === "available" && !ticket.slots.length)}>
           {pending.current ? "同じ内容で受付を確認する" : "この内容で申し込む"}
         </button>

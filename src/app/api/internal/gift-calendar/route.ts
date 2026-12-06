@@ -81,7 +81,7 @@ export async function POST(request: Request) {
           const term = condition.toLowerCase();
           const matching = customerCalendarActivity(events)
             .filter(row => scope.action === "history" ? row.email === term
-              : row.email.includes(term) || row.name.toLowerCase().includes(term))
+              : row.email.includes(term) || row.name.toLowerCase().includes(term) || Boolean(row.lineName?.toLowerCase().includes(term)))
             .sort((a,b) => b.happenedAt - a.happenedAt || a.recordId.localeCompare(b.recordId));
           if (scope.action === "history") {
             return matching.length <= 150 ? json({rows:matching}) : json({error:"CUSTOMER_HISTORY_INCOMPLETE"},503);
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
           for (const row of matching) {
             if (seen.has(row.email)) continue;
             seen.add(row.email);
-            rows.push({...row,lineName:null,lineLinked:0});
+            rows.push({...row,lineName:null});
             if (rows.length === 101) break;
           }
           return json({rows});

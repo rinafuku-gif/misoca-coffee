@@ -7,7 +7,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 
 /** Checkout-related pages and the standalone roast diagnosis are outside site
  * measurement. The standalone diagnosis carried no analytics as a static page. */
-const unmeasured = ["/shop/order", "/shop/success", "/shop/order-cancel", "/shop/gift-ticket/use", "/shop/gift-ticket/line", "/shindan", "/experience/preparation", "/experience/reservation-complete", "/experience/cancel", "/line/experience"] as const;
+const unmeasured = ["/shop/order", "/shop/success", "/shop/order-cancel", "/shop/gift-ticket/use", "/shop/gift-ticket/line", "/shindan", "/experience/preparation", "/newsletter/unsubscribe", "/experience/reservation-complete", "/experience/cancel", "/line/experience"] as const;
 
 export const isUnmeasuredPath = (pathname: string) =>
   unmeasured.some(page => pathname === page || pathname.startsWith(`${page}/`));

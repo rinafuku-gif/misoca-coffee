@@ -1,14 +1,14 @@
 import { previousSiteOrigin, siteOrigin } from "@/shared/site-origin";
 import { z } from "zod";
 import { getCalendarClient, getCalendarId } from "@/features/reservation/calendar-client";
-import { isCurrentPreparationReservation } from "@/features/reservation/calendar-bookings";
+import { currentPreparationContact } from "@/features/reservation/calendar-bookings";
 import { prepareExperienceAnswers } from "@/features/reservation/experience-preparation";
 import { readPreparationToken } from "@/features/reservation/experience-preparation-link";
 import { readPurchaseTransportBytes } from "@/features/shop/ledger/purchase-server-transport";
 
 export const runtime = "nodejs";
 
-const input = z.object({ token: z.string().max(512), answers: z.unknown() }).strict();
+const input = z.object({ token: z.string().max(512), answers: z.unknown(), newsletter: z.uuid().optional() }).strict();
 const reply = (status: number, data: object = {}) => Response.json(data, { status, headers: {
   "cache-control": "private, no-store",
   "referrer-policy": "no-referrer",
@@ -39,11 +39,14 @@ export async function POST(request: Request) {
   const answers = prepareExperienceAnswers(parsed.data.answers);
   if (!answers) return reply(400);
   try {
+    let email: string | undefined;
     if (reservation.kind === "calendar") {
       const { data } = await getCalendarClient().events.get({
         calendarId: getCalendarId(), eventId: reservation.eventId,
       }, { timeout: 3500, retry: false });
-      if (!isCurrentPreparationReservation(data, reservation.reservationRef, reservation.startsAt)) return reply(404);
+      const contact = currentPreparationContact(data, reservation.reservationRef, reservation.startsAt);
+      if (!contact) return reply(404);
+      email = contact.email;
     }
     const endpoint = new URL("/api/internal/experience-preparation", backend);
     if (endpoint.protocol !== "https:" || endpoint.origin !== backend) return reply(503);
@@ -51,10 +54,14 @@ export async function POST(request: Request) {
     const saved = await fetch(endpoint, {
       method: "POST", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(8000),
       headers: { authorization: "Bearer " + key, "content-type": "application/json" },
-      body: JSON.stringify({ kind, reservationRef, startsAt, answers }),
+      body: JSON.stringify({ kind, reservationRef, startsAt, answers,
+        ...(parsed.data.newsletter ? {consent:{reference:parsed.data.newsletter,...(email ? {email} : {})}} : {}) }),
     });
     if (saved.status === 404) return reply(404);
     if (saved.status !== 204) return reply(503);
-    return reply(200, { diagnosis: answers.diagnosis });
+    const unsubscribe = saved.headers.get("misoca-unsubscribe-link");
+    const unsubscribePath = unsubscribe?.startsWith(siteOrigin+"/newsletter/unsubscribe#token=")
+      ? unsubscribe.slice(siteOrigin.length) : undefined;
+    return reply(200, { diagnosis: answers.diagnosis, unsubscribePath });
   } catch { return reply(503); }
 }
