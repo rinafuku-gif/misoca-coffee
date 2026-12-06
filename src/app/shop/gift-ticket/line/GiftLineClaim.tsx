@@ -46,13 +46,14 @@ export function GiftLineClaim() {
       const liff = await sdk.current;
       if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
       const credential = liff.getAccessToken();
-      if (!liff.isInClient() || !liff.isLoggedIn() || !credential) {
+      const direct = "reservation" in input;
+      const idToken = liff.getIDToken();
+      if (!liff.isInClient() || !liff.isLoggedIn() || !credential || !idToken) {
         setState("LINEアプリで、予約の確認画面から開き直してください。");
         return;
       }
-      const direct = "reservation" in input;
       const path = direct ? "/api/reservation/line" : "/api/ec/purchase/gift-line-claim";
-      const body = direct ? {action:"claim",challenge:input.reservation,credential} : {...input,credential};
+      const body = direct ? {action:"claim",challenge:input.reservation,idToken,accessToken:credential} : {...input,credential,idToken};
       const reply = await fetch(path, {
         method:"POST", headers:{"content-type":"application/json"}, credentials:"omit", cache:"no-store",
         redirect:"error", signal:AbortSignal.timeout(8500), body:JSON.stringify(body),

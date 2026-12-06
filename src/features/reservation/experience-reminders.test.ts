@@ -172,9 +172,9 @@ describe("直接予約のカレンダー確認", () => {
     const challenge=await service.issue(event.id,token);
     expect(challenge).toBeTruthy();
     expect(challenge).not.toContain(token);
-    expect(await service.claim(challenge!,"fixture-proof")).toBe(true);
-    expect(await service.claim(challenge!,"fixture-proof")).toBe(true);
-    expect(await service.claim(challenge!,"fixture-other")).toBe(false);
+    expect(await service.claim(challenge!,"fixture-proof","fixture-access")).toBe(true);
+    expect(await service.claim(challenge!,"fixture-proof","fixture-access")).toBe(true);
+    expect(await service.claim(challenge!,"fixture-other","fixture-access")).toBe(false);
     expect(linkedWrites).toBe(1);
     expect(calendarBookings(current)[0]).toMatchObject({lineDisplayName:identity.displayName});
     expect(calendarBookings(current)[0]).not.toHaveProperty("subject");
@@ -185,7 +185,7 @@ describe("直接予約のカレンダー確認", () => {
     expect(linkedRunner.line).toHaveBeenCalledOnce();
     expect(linkedRunner.email).not.toHaveBeenCalled();
     at += 5*60_000;
-    expect(await service.claim(challenge!,"fixture-proof")).toBe(false);
+    expect(await service.claim(challenge!,"fixture-proof","fixture-access")).toBe(false);
     const [fromCalendar] = directCalendarReminderBookings([event]);
     const f = fixture("direct",false);
     f.update(fromCalendar);
@@ -194,4 +194,32 @@ describe("直接予約のカレンダー確認", () => {
     expect(f.email).toHaveBeenCalledTimes(1);
     expect(f.email.mock.calls[0][0]).toBe("visitor@example.invalid");
   });
+});
+
+it("verifies direct LINE identity with a body-only ID token and matches the bearer profile", async () => {
+  const { verifyDirectReservationLine } = await import("./direct-reservation-line");
+  const idToken = "fixture.header.signature";
+  const accessToken = "fixture-access-token";
+  const subject = "U" + "a".repeat(32);
+  for (const scenario of ["ok", "wrong-channel", "wrong-user", "expired", "not-friend"]) {
+    const send = vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(String(input));
+      expect(url.search).toBe("");
+      if (url.pathname === "/oauth2/v2.1/verify") {
+        expect(init?.method).toBe("POST");
+        expect(init?.body).toEqual(new URLSearchParams({ id_token: idToken, client_id: "2013008894" }));
+        return Response.json({
+          iss: "https://access.line.me", aud: scenario === "wrong-channel" ? "other" : "2013008894",
+          exp: Math.floor(Date.now() / 1000) + (scenario === "expired" ? -1 : 60), sub: subject, name: "架空の名前",
+        });
+      }
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer " + accessToken);
+      return Response.json(url.pathname === "/v2/profile"
+        ? { userId: scenario === "wrong-user" ? "U" + "b".repeat(32) : subject }
+        : { friendFlag: scenario !== "not-friend" });
+    });
+    expect(await verifyDirectReservationLine(idToken, accessToken, send))
+      .toEqual(scenario === "ok" ? { subject, displayName: "架空の名前" } : null);
+    expect(send).toHaveBeenCalledTimes(["wrong-channel", "expired"].includes(scenario) ? 1 : 3);
+  }
 });

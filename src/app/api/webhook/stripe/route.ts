@@ -25,18 +25,17 @@ export async function POST(request: NextRequest) {
 
   try {
     event = getStripe().webhooks.constructEvent(body, sig, endpointSecret);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    console.error(`Webhook signature verification failed: ${message}`);
+  } catch {
+    console.error("STRIPE_WEBHOOK_SIGNATURE_INVALID");
     return NextResponse.json(
-      { error: `Webhook Error: ${message}` },
+      { error: "Invalid webhook signature" },
       { status: 400 }
     );
   }
 
   // Idempotency: skip already-processed events
   if (processedEvents.has(event.id)) {
-    console.log(`Skipping duplicate event: ${event.id}`);
+    console.info("STRIPE_WEBHOOK_DUPLICATE");
     return NextResponse.json({ received: true });
   }
   processedEvents.add(event.id);
@@ -87,37 +86,30 @@ export async function POST(request: NextRequest) {
       // オーナーに注文通知メール
       try {
         await sendOrderNotification(orderData);
-      } catch (emailError) {
-        console.error("Failed to send order notification to owner:", emailError);
+      } catch {
+        console.error("STRIPE_WEBHOOK_OWNER_EMAIL_FAILED");
       }
 
       // 顧客に注文確認メール（メールアドレスがある場合）
       if (session.customer_details?.email) {
         try {
           await sendCustomerConfirmation(orderData);
-        } catch (emailError) {
-          console.error("Failed to send confirmation to customer:", emailError);
+        } catch {
+          console.error("STRIPE_WEBHOOK_CUSTOMER_EMAIL_FAILED");
         }
       }
 
-      console.log("Payment completed:", {
-        sessionId: session.id,
-        amountTotal: session.amount_total,
-      });
+      console.info("STRIPE_PAYMENT_COMPLETED");
       break;
     }
 
     case "payment_intent.payment_failed": {
-      const paymentIntent = event.data.object as Stripe.PaymentIntent;
-      console.error("Payment failed:", {
-        id: paymentIntent.id,
-        error: paymentIntent.last_payment_error?.message,
-      });
+      console.error("STRIPE_PAYMENT_FAILED");
       break;
     }
 
     default:
-      console.log(`Unhandled event type: ${event.type}`);
+      console.info("STRIPE_WEBHOOK_UNHANDLED");
   }
 
   return NextResponse.json({ received: true });

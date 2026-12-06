@@ -23,7 +23,7 @@ vi.mock("react", async importOriginal => ({
   },
 }));
 vi.mock("@line/liff", () => ({ default: { init: fixture.init, isInClient: () => true, isLoggedIn: () => true,
-  getAccessToken: () => "fixture-line-credential" } }));
+  getAccessToken: () => "fixture-line-credential", getIDToken: () => "fixture.header.signature" } }));
 vi.mock("../use/GiftTicket", () => ({ GiftTicket: () => <p>券の予約画面</p> }));
 
 afterEach(() => {
@@ -70,7 +70,7 @@ describe("ギフト券のLINE確認画面", () => {
     button.props.onClick();
     await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body ?? "{}"))).toEqual({
-      [attribute]: key, credential: "fixture-line-credential",
+      [attribute]: key, credential: "fixture-line-credential", idToken: "fixture.header.signature",
     });
     await vi.waitFor(() => expect(renderToStaticMarkup(render())).toContain("券の予約画面"));
   });

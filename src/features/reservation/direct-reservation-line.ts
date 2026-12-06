@@ -16,7 +16,7 @@ export function createDirectReservationLine(ports:{
   now():number;
   event(eventId:string):Promise<calendar_v3.Schema$Event>;
   write(eventId:string, etag:string, fields:Record<string,string>):Promise<void>;
-  verify(credential:string):Promise<Profile|null>;
+  verify(idToken:string, accessToken:string):Promise<Profile|null>;
 }) {
   if (!keyPattern.test(ports.key)) throw Error("RESERVATION_LINE_CONFIGURATION");
   const sign = (message:string) => createHmac("sha256",Buffer.from(ports.key,"hex"))
@@ -34,14 +34,14 @@ export function createDirectReservationLine(ports:{
       const payload = Buffer.from(JSON.stringify(data)).toString("base64url");
       return payload+"."+sign(payload);
     },
-    async claim(challenge:string,credential:string) {
+    async claim(challenge:string,idToken:string,accessToken:string) {
       const match = /^([A-Za-z0-9_-]{1,1200})\.([a-f0-9]{64})$/.exec(challenge);
       if (!match || !timingSafeEqual(Buffer.from(match[2],"hex"),Buffer.from(sign(match[1]),"hex"))) return false;
       let data: z.infer<typeof challengeData>;
       try { data = challengeData.parse(JSON.parse(Buffer.from(match[1],"base64url").toString())); }
       catch { return false; }
       if (data.expires <= ports.now()) return false;
-      const identity = profileSchema.safeParse(await ports.verify(credential));
+      const identity = profileSchema.safeParse(await ports.verify(idToken,accessToken));
       if (!identity.success) return false;
       const event = await read(data.eventId,data.ref);
       if (!event?.etag || data.expires <= ports.now()) return false;
@@ -54,21 +54,29 @@ export function createDirectReservationLine(ports:{
   };
 }
 
-export async function verifyDirectReservationLine(credential:string, request:typeof fetch=fetch) {
-  if (!/^[A-Za-z0-9_.~+/=-]{16,4096}$/.test(credential)) return null;
-  const signal=AbortSignal.timeout(4000);
-  async function read(path:string, headers?:HeadersInit) {
-    const response=await request("https://api.line.me"+path,{headers,signal,redirect:"error",cache:"no-store"});
+export async function verifyDirectReservationLine(idToken: string, accessToken: string, request: typeof fetch = fetch) {
+  if (idToken.length > 4096 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(idToken) ||
+      !/^[A-Za-z0-9_.~+/=-]{16,4096}$/.test(accessToken)) return null;
+  const channelId = "2013008894";
+  const options = { signal: AbortSignal.timeout(4000), redirect: "error", cache: "no-store" } as const;
+  async function read(path: string, init: RequestInit) {
+    const response = await request("https://api.line.me" + path, { ...options, ...init });
     return response.ok ? await response.json() : null;
   }
   try {
-    const token = z.object({client_id:z.literal("2013008894"),expires_in:z.number().positive(),scope:z.string()})
-      .safeParse(await read("/oauth2/v2.1/verify?"+new URLSearchParams({access_token:credential})));
-    if (!token.success || !token.data.scope.split(/\s+/).includes("profile")) return null;
-    const headers = {Authorization:"Bearer "+credential};
-    const [profile,friend] = await Promise.all([read("/v2/profile",headers),read("/friendship/v1/status",headers)]);
-    if (friend?.friendFlag !== true) return null;
-    const parsed = profileSchema.safeParse({subject:profile?.userId,displayName:profile?.displayName});
-    return parsed.success ? parsed.data : null;
+    const verified = z.object({
+      iss: z.literal("https://access.line.me"), aud: z.literal(channelId),
+      exp: z.number().int(), sub: profileSchema.shape.subject,
+      name: profileSchema.shape.displayName,
+    }).safeParse(await read("/oauth2/v2.1/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ id_token: idToken, client_id: channelId }),
+    }));
+    if (!verified.success || verified.data.exp <= Math.floor(Date.now() / 1000)) return null;
+    const headers = { Authorization: "Bearer " + accessToken };
+    const [profile, friend] = await Promise.all([read("/v2/profile", { headers }), read("/friendship/v1/status", { headers })]);
+    if (profile?.userId !== verified.data.sub || friend?.friendFlag !== true) return null;
+    return { subject: verified.data.sub, displayName: verified.data.name };
   } catch { return null; }
 }
