@@ -26,6 +26,23 @@ describe("購入前のギフト空き枠", () => {
     }), expect.anything());
   });
 
+  it("グループの空き一覧にはプライベートの枠を含めない", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-05T12:00:00+09:00"));
+    const event = (id: string, summary: string, start: string, end: string) => ({
+      id, etag:"fixture", summary, description:"非公開メモ",
+      start:{dateTime:`2026-12-28T${start}:00+09:00`},
+      end:{dateTime:`2026-12-28T${end}:00+09:00`},
+    });
+    list.mockResolvedValue({data:{items:[
+      event("private-event","予約可能｜プライベート","10:00","11:30"),
+      event("group-event","予約可能｜グループ焙煎体験","13:00","14:30"),
+    ]}});
+    const response = await GET(new Request("https://example.invalid/api/calendar/gift-slots?experience=group"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({slots:[{day:"2026-12-28",start:"13:00"}]});
+  });
+
   it("0件と読み取り失敗を区別する", async () => {
     list.mockResolvedValueOnce({ data: { items: [] } }).mockResolvedValueOnce({ data: { nextPageToken: "fixture" } });
     expect(await (await GET()).json()).toEqual({ slots: [] });
